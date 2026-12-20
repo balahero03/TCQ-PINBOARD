@@ -1,49 +1,194 @@
-/* ── Page frame ─────────────────────────────────────────────────────────── */
-.pb {
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  border-top: 2px solid var(--brown);
+/* ── Board surface ──────────────────────────────────────────────────────────
+   The page is a school-style cork board in a wooden frame. Cork is TCQ brown
+   warmed with TCQ orange; the texture is two noise tiles (light flecks, dark
+   grain) laid over it, plus a soft vignette. */
+:root {
+  --cork: color-mix(in srgb, var(--brown) 68%, var(--orange));
+  --note: color-mix(in srgb, var(--orange) 38%, var(--cream-light));
+  --shadow-sm: drop-shadow(0 2px 2px rgba(20, 10, 8, 0.35));
+  --shadow-lg: drop-shadow(0 10px 14px rgba(20, 10, 8, 0.28));
 }
 
+body {
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 2px, transparent 2px 9px),
+    linear-gradient(160deg, #4a2f26, var(--maroon) 60%);
+}
+
+.frame { padding: clamp(6px, 1vw, 14px); min-height: 100svh; }
+
+.pb {
+  min-height: calc(100svh - 2 * clamp(6px, 1vw, 14px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 4px;
+  background:
+    radial-gradient(ellipse at 50% 30%, transparent 40%, rgba(30, 15, 12, 0.35) 100%),
+    url('./assets/cork-flecks.svg'),
+    url('./assets/cork-grain.svg'),
+    var(--cork);
+  background-attachment: fixed, scroll, scroll, scroll;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    inset 0 3px 10px rgba(0, 0, 0, 0.45);
+  color: var(--cream-light);
+  overflow: clip;
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
 .pb-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 24px var(--gutter);
+  padding: 22px var(--gutter);
 }
-.pb-brand { display: flex; align-items: center; gap: 0.7rem; text-decoration: none; }
-.pb-brand-icon { height: 44px; width: auto; }
-.pb-brand-word { height: 30px; width: auto; }
-.pb-back { color: var(--brown); padding: 0.6rem 1.3rem; font-size: 0.72rem; }
+.pb-brand img { height: 46px; width: auto; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4)); }
+.pb-back { color: var(--cream-light); padding: 0.6rem 1.3rem; font-size: 0.72rem; }
 
-/* ── Intro ──────────────────────────────────────────────────────────────── */
-.pb-intro { padding: clamp(2rem, 6vw, 4.5rem) var(--gutter) clamp(1.5rem, 3vw, 2.5rem); max-width: 60rem; }
-.pb-eyebrow {
+/* ── Hero ───────────────────────────────────────────────────────────────── */
+.hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5rem);
+  padding: clamp(1.5rem, 5vw, 4rem) var(--gutter) 0;
+}
+
+.hero-title { position: relative; padding-top: 1.6rem; }
+.hero-the {
+  position: absolute;
+  top: -0.4rem;
+  left: 0.2rem;
+  font-family: 'Newsreader', serif;
+  font-style: italic;
+  font-size: clamp(1.6rem, 3.2vw, 2.8rem);
+  color: var(--cream-light);
+  transform: rotate(-7deg);
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.35);
+}
+
+.hero-word {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.07em;
+  font-size: clamp(2.4rem, 5.6vw, 6.4rem);
+  line-height: 1;
+  filter: var(--shadow-sm) drop-shadow(0 6px 8px rgba(20, 10, 8, 0.25));
+}
+
+/* One cut-out letter. The paper is a ::before layer so its ragged clip-path
+   doesn't also clip the pin or tape stuck on it. */
+.cut {
+  position: relative;
+  display: inline-block;
+  padding: 0.06em 0.15em 0.02em;
+  font-weight: 800;
+  color: var(--brown);
+  transform: rotate(var(--tilt));
+  animation: cut-in 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.25) calc(var(--i) * 70ms + 0.1s) both;
+  --paper: var(--cream-light);
+}
+.cut::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--paper);
+  clip-path: polygon(3% 6%, 97% 0, 100% 93%, 92% 100%, 0 96%);
+}
+.cut:nth-child(3n + 2)::before { clip-path: polygon(0 2%, 94% 5%, 100% 100%, 4% 95%); }
+.cut:nth-child(3n)::before     { clip-path: polygon(6% 0, 100% 4%, 96% 97%, 0 100%, 2% 40%); }
+
+.cut--orange       { --paper: var(--orange); color: var(--maroon); }
+.cut--white        { --paper: var(--white); }
+.cut--brown        { --paper: var(--brown); color: var(--cream-light); }
+.cut--cream-serif  { --paper: var(--cream-dark); color: var(--orange-deep); font-family: 'Newsreader', serif; font-style: italic; font-weight: 700; }
+.cut--orange-serif { --paper: var(--orange); color: var(--cream-light); font-family: 'Newsreader', serif; font-style: italic; font-weight: 400; }
+
+@keyframes cut-in {
+  from { opacity: 0; transform: translateY(-0.6em) rotate(0deg) scale(1.08); }
+  to   { opacity: 1; transform: rotate(var(--tilt)); }
+}
+
+.cut-pin { top: -0.12em; left: 50%; transform: translateX(-50%); width: 0.17em; height: 0.17em; min-width: 12px; min-height: 12px; }
+.cut-tape { top: -0.16em; left: 50%; width: 0.8em; height: 0.2em; transform: translateX(-50%) rotate(-8deg); }
+
+.hero-sub {
   display: flex;
   align-items: center;
   gap: 1rem;
-  margin-bottom: 1.25rem;
+  margin-top: 1.6rem;
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.3em;
   text-transform: uppercase;
-  color: var(--orange-deep);
+  color: var(--cream-light);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
-.pb-intro h1 {
-  font-size: clamp(2.3rem, 6vw, 4.6rem);
-  font-weight: 700;
-  line-height: 1.02;
-  letter-spacing: -0.02em;
+
+/* The welcome note: lined paper with a margin rule, pinned at the top */
+.welcome {
+  position: relative;
+  justify-self: center;
+  max-width: 26rem;
+  padding: 2.4rem 1.8rem 1.6rem 2.6rem;
+  color: var(--brown);
+  background:
+    linear-gradient(90deg, transparent 1.6rem, rgba(213, 143, 107, 0.55) 1.6rem calc(1.6rem + 1.5px), transparent 0),
+    repeating-linear-gradient(transparent 0 1.7rem, rgba(56, 37, 37, 0.1) 1.7rem calc(1.7rem + 1px)),
+    var(--cream-light);
+  background-position: 0 0, 0 1.05rem, 0 0;
+  --note-tilt: 2.2deg;
+  transform: rotate(var(--note-tilt));
+  filter: var(--shadow-sm) var(--shadow-lg);
+  animation: note-in 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) 0.75s both;
 }
-.pb-intro h1 em {
+.welcome h2 {
   font-family: 'Newsreader', serif;
   font-style: italic;
   font-weight: 400;
+  font-size: clamp(1.6rem, 2.6vw, 2.1rem);
+  line-height: 1.1;
+  margin-bottom: 0.8rem;
+}
+.welcome p { font-size: var(--fs-body); line-height: 1.7rem; opacity: 0.88; }
+.welcome-sign {
+  display: block;
+  margin-top: 0.8rem;
+  text-align: right;
+  font-family: 'Newsreader', serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 1.2rem;
   color: var(--orange-deep);
 }
-.pb-lede { margin-top: 1.25rem; max-width: 38rem; font-size: var(--fs-body); line-height: 1.6; opacity: 0.85; }
+.welcome-pin { top: 10px; left: 50%; transform: translateX(-50%); width: 20px; height: 20px; }
+@keyframes note-in {
+  from { opacity: 0; transform: translateY(-24px) rotate(-4deg); }
+  to   { opacity: 1; transform: rotate(var(--note-tilt)); }
+}
+
+/* The cats from the main site's intro, sat with their backs to us, watching
+   the board. The line under them runs off both edges of the page. */
+.cats {
+  grid-column: 1 / -1;
+  justify-self: end;
+  width: min(520px, 62%);
+  margin: clamp(0.5rem, 2vw, 1.5rem) 4% 0 0;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
+}
+.cats svg { display: block; width: 100%; height: auto; overflow: visible; }
+.cats-reveal { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.8s ease-in-out 0.9s forwards; }
+.cats-ground {
+  stroke: var(--cream-light);
+  stroke-width: 4;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 1.8s ease-in-out 0.9s forwards;
+}
+@keyframes draw { to { stroke-dashoffset: 0; } }
 
 /* ── Filters ────────────────────────────────────────────────────────────── */
 .pb-filters {
@@ -54,10 +199,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.9rem var(--gutter);
-  background: color-mix(in srgb, var(--cream-light) 92%, transparent);
+  margin-top: clamp(1.5rem, 3vw, 2.5rem);
+  padding: 0.85rem var(--gutter);
+  background: color-mix(in srgb, var(--maroon) 82%, transparent);
   backdrop-filter: blur(8px);
-  border-bottom: 1px solid color-mix(in srgb, var(--brown) 12%, transparent);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
 }
 .pb-chips { display: flex; gap: 0.5rem; overflow-x: auto; scrollbar-width: none; }
 .pb-chips::-webkit-scrollbar { display: none; }
@@ -66,26 +212,27 @@
   align-items: center;
   gap: 0.45rem;
   padding: 0.5rem 1rem;
-  border: 1.5px solid var(--brown);
+  border: 1.5px solid color-mix(in srgb, var(--cream-light) 70%, transparent);
   border-radius: 100px;
   background: transparent;
+  color: var(--cream-light);
   font-size: 0.82rem;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.2s, color 0.2s;
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s;
 }
-.pb-chip:hover { background: var(--cream-dark); }
-.pb-chip.is-active { background: var(--brown); color: var(--cream-light); }
+.pb-chip:hover { border-color: var(--orange); color: var(--orange); }
+.pb-chip.is-active { background: var(--cream-light); border-color: var(--cream-light); color: var(--brown); }
 .pb-chip-count { font-size: 0.7rem; font-weight: 500; opacity: 0.6; }
 
 .pb-search {
   flex: 0 1 16rem;
   min-width: 9rem;
   padding: 0.55rem 1rem;
-  border: 1.5px solid color-mix(in srgb, var(--brown) 25%, transparent);
+  border: 1.5px solid transparent;
   border-radius: 100px;
-  background: var(--white);
+  background: var(--cream-light);
   font: inherit;
   font-size: 0.85rem;
   color: var(--brown);
@@ -98,41 +245,64 @@
   flex: 1;
   display: grid;
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-  gap: clamp(0.9rem, 1.6vw, 1.4rem);
+  gap: clamp(1.4rem, 2.4vw, 2.4rem);
   align-items: start;
-  padding: clamp(1.25rem, 3vw, 2.25rem) var(--gutter) 4rem;
+  padding: clamp(2rem, 4vw, 3rem) var(--gutter) 5rem;
 }
-.pb-col { display: flex; flex-direction: column; gap: clamp(0.9rem, 1.6vw, 1.4rem); }
-.pb-empty { grid-column: 1 / -1; padding: 4rem 0; text-align: center; opacity: 0.6; }
+.pb-col { display: flex; flex-direction: column; gap: clamp(1.8rem, 3vw, 2.8rem); }
+.pb-empty {
+  grid-column: 1 / -1;
+  justify-self: center;
+  padding: 1.2rem 2rem;
+  background: var(--cream-light);
+  color: var(--brown);
+  font-family: 'Newsreader', serif;
+  font-style: italic;
+  font-size: 1.3rem;
+  transform: rotate(-1.5deg);
+  filter: var(--shadow-sm);
+}
 
 /* ── Pin cards ──────────────────────────────────────────────────────────── */
-.pin {
+/* The wrap carries tilt, shadow and attachments; the card itself is the paper. */
+.pin-wrap {
   position: relative;
+  transform: rotate(var(--tilt));
+  filter: var(--shadow-sm) var(--shadow-lg);
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.35s;
+  animation: pin-in 0.5s ease-out both;
+}
+.pin-wrap:hover {
+  transform: rotate(0deg) translateY(-5px);
+  filter: drop-shadow(0 4px 4px rgba(20, 10, 8, 0.3)) drop-shadow(0 20px 22px rgba(20, 10, 8, 0.3));
+  z-index: 2;
+}
+@keyframes pin-in {
+  from { opacity: 0; transform: translateY(14px) rotate(var(--tilt)); }
+  to   { opacity: 1; transform: rotate(var(--tilt)); }
+}
+
+.pin {
   display: flex;
   flex-direction: column;
   width: 100%;
   border: none;
-  border-radius: 14px;
-  overflow: hidden;
+  border-radius: 2px;
   background: var(--white);
+  color: var(--brown);
   text-align: left;
   cursor: pointer;
-  box-shadow: 0 1px 2px rgba(56, 37, 37, 0.06), 0 6px 18px rgba(56, 37, 37, 0.06);
-  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.3s;
-  animation: pin-in 0.45s ease-out both;
 }
-.pin:hover { transform: translateY(-4px); box-shadow: 0 2px 4px rgba(56, 37, 37, 0.08), 0 14px 32px rgba(56, 37, 37, 0.12); }
-.pin:focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; }
+.pin:focus-visible { outline: 2px solid var(--orange); outline-offset: 4px; }
 
-@keyframes pin-in {
-  from { opacity: 0; transform: translateY(12px); }
-  to   { opacity: 1; transform: none; }
-}
-
+/* Photos: a print with a white border and a caption strip */
+.pin--photo { padding: 9px 9px 0; }
 .pin-img { width: 100%; height: auto; background: var(--cream-dark); }
-.pin-body { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.95rem 1.1rem 1.1rem; }
+
+.pin-body { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.9rem 0.4rem 1rem; }
+.pin--note .pin-body, .pin--link .pin-body { padding: 1rem 1.2rem 1.2rem; }
 .pin-board {
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   font-weight: 700;
   letter-spacing: 0.2em;
   text-transform: uppercase;
@@ -140,30 +310,107 @@
 }
 .pin-title { font-size: 1.05rem; font-weight: 700; line-height: 1.25; }
 .pin-text { font-size: var(--fs-body-sm); line-height: 1.5; opacity: 0.8; }
-.pin-host { display: flex; align-items: center; gap: 0.7rem; margin-top: 0.4rem; font-size: 0.8rem; font-weight: 600; }
+.pin-host { display: flex; align-items: center; gap: 0.7rem; margin-top: 0.5rem; font-size: 0.8rem; font-weight: 600; }
 .pin-host .dot-line { width: 1.4rem; }
 
-/* Notes: a pinned paper slip, set in the serif accent face */
-.pin--note { background: var(--cream-dark); }
-.pin--note::before {
+/* Notes: a square sticky note with a folded bottom corner */
+.pin--note {
+  position: relative;
+  min-height: 12rem;
+  padding-top: 1.4rem;
+  background: var(--note);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 26px), calc(100% - 26px) 100%, 0 100%);
+}
+.pin--note::after {
   content: '';
   position: absolute;
-  top: 12px;
-  left: 50%;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--orange);
-  box-shadow: 0 2px 3px rgba(56, 37, 37, 0.3);
-  transform: translateX(-50%);
+  right: 0;
+  bottom: 0;
+  width: 26px;
+  height: 26px;
+  background: linear-gradient(315deg, transparent 50%, color-mix(in srgb, var(--note) 78%, var(--brown)) 50%);
 }
-.pin--note .pin-body { padding: 2.1rem 1.4rem 1.5rem; }
-.pin--note .pin-title { font-family: 'Newsreader', serif; font-style: italic; font-weight: 400; font-size: 1.5rem; }
+.pin--note .pin-board { color: color-mix(in srgb, var(--orange-deep) 85%, var(--brown)); }
+.pin--note .pin-title { font-family: 'Newsreader', serif; font-style: italic; font-weight: 400; font-size: 1.55rem; line-height: 1.15; }
 .pin--note .pin-text { font-size: var(--fs-body); opacity: 0.85; }
 
-/* Links: dark card, like the maroon contrast sections on the main site */
-.pin--link { background: var(--brown); color: var(--cream-light); }
-.pin--link .pin-board { color: var(--orange); }
+/* Links: a ruled index card with an orange top rule */
+.pin--link {
+  padding-top: 0.3rem;
+  border-top: 5px solid var(--orange);
+  background:
+    repeating-linear-gradient(transparent 0 1.5rem, rgba(56, 37, 37, 0.09) 1.5rem calc(1.5rem + 1px)),
+    var(--cream-light);
+  background-position: 0 1.2rem;
+}
+
+/* ── Attachments: push pins, tape, a paper clip ─────────────────────────── */
+.att-pin {
+  position: absolute;
+  z-index: 3;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, var(--pin-l) 0 14%, var(--pin-c) 46%, var(--pin-d) 100%);
+  box-shadow: 2px 4px 4px rgba(15, 8, 6, 0.45);
+  --pin-c: var(--orange); --pin-l: #f8dccb; --pin-d: #8a4a2c;
+}
+.att-pin--cream  { --pin-c: var(--cream-dark); --pin-l: #ffffff; --pin-d: #b3a184; }
+.att-pin--maroon { --pin-c: #5a3b37; --pin-l: #9c7a72; --pin-d: #1e1111; }
+.att-pin--white  { --pin-c: #f4f1ec; --pin-l: #ffffff; --pin-d: #b9b2a8; }
+.att-pin--top { top: -4px; left: 50%; transform: translateX(-50%); }
+.att-pin--tl  { top: 8px; left: 10px; }
+.att-pin--tr  { top: 8px; right: 10px; }
+
+.att-tape {
+  position: absolute;
+  z-index: 3;
+  width: 96px;
+  height: 26px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.25), transparent 60%), rgba(250, 243, 230, 0.62);
+  box-shadow: 0 1px 2px rgba(15, 8, 6, 0.18);
+}
+.att-tape--top { top: -13px; left: 50%; transform: translateX(-50%) rotate(-3deg); }
+.att-tape--tl  { top: -6px; left: -22px; width: 76px; transform: rotate(-38deg); }
+.att-tape--tr  { top: -6px; right: -22px; width: 76px; transform: rotate(38deg); background-color: rgba(213, 143, 107, 0.62); }
+
+.att-clip {
+  position: absolute;
+  z-index: 3;
+  top: -20px;
+  left: 18px;
+  width: 17px;
+  height: 50px;
+  fill: none;
+  stroke: #e8e2d8;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  filter: drop-shadow(1px 2px 1px rgba(15, 8, 6, 0.45));
+}
+
+/* ── Stickers: small round badges slapped on a corner ───────────────────── */
+.stk {
+  position: absolute;
+  z-index: 4;
+  top: -12px;
+  right: -12px;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transform: rotate(14deg);
+  box-shadow: 0 2px 3px rgba(15, 8, 6, 0.35);
+  pointer-events: none;
+}
+.stk--new      { background: var(--orange); color: var(--maroon); }
+.stk--star     { background: var(--cream-light); color: var(--orange-deep); font-size: 1.35rem; }
+.stk--question { background: var(--brown); color: var(--cream-light); font-family: 'Newsreader', serif; font-style: italic; font-weight: 400; font-size: 1.7rem; letter-spacing: 0; }
+.stk--tcq      { background: var(--white); color: var(--brown); border: 2px solid var(--orange); font-size: 0.62rem; }
 
 /* ── Footer ─────────────────────────────────────────────────────────────── */
 .pb-footer {
@@ -171,7 +418,7 @@
   justify-content: space-between;
   gap: 1rem;
   padding: 1.5rem var(--gutter);
-  background: var(--brown);
+  background: var(--maroon);
   color: var(--cream-light);
   font-size: 0.82rem;
 }
@@ -185,7 +432,7 @@
   display: grid;
   place-items: center;
   padding: clamp(0.75rem, 4vw, 3rem);
-  background: rgba(46, 28, 28, 0.82);
+  background: rgba(46, 28, 28, 0.86);
   backdrop-filter: blur(4px);
   animation: fade 0.2s ease-out;
 }
@@ -196,13 +443,15 @@
   display: flex;
   width: min(1100px, 100%);
   max-height: 100%;
-  border-radius: 18px;
+  border-radius: 6px;
   overflow: hidden;
   background: var(--cream-light);
-  animation: pin-in 0.3s ease-out;
+  color: var(--brown);
+  animation: pm-in 0.3s ease-out;
 }
+@keyframes pm-in { from { opacity: 0; transform: translateY(12px); } }
 .pm-card--note, .pm-card--link { width: min(560px, 100%); }
-.pm-card--note { background: var(--cream-dark); }
+.pm-card--note { background: var(--note); }
 
 .pm-media {
   flex: 1.5;
@@ -236,6 +485,7 @@
   border: none;
   border-radius: 50%;
   background: var(--cream-light);
+  color: var(--brown);
   font-size: 1.5rem;
   line-height: 1;
   cursor: pointer;
@@ -263,16 +513,22 @@
 
 /* ── Phones ─────────────────────────────────────────────────────────────── */
 @media (max-width: 760px) {
-  .pb-header { padding: 18px var(--gutter); }
-  .pb-brand-icon { height: 36px; }
-  .pb-brand-word { height: 22px; }
+  .pb-header { padding: 16px var(--gutter); }
+  .pb-brand img { height: 36px; }
   .pb-back { display: none; }
+
+  .hero { grid-template-columns: 1fr; gap: 2.2rem; }
+  .hero-word { font-size: 9.2vw; }
+  .hero-sub { letter-spacing: 0.2em; font-size: 0.7rem; }
+  .welcome { justify-self: stretch; max-width: none; --note-tilt: 1.2deg; }
+  .cats { width: 88%; margin-right: 0; justify-self: center; }
+
   .pb-filters { flex-direction: column; align-items: stretch; gap: 0.7rem; }
   .pb-search { flex-basis: auto; }
+  .pb-board { padding-left: 8vw; padding-right: 8vw; }
 
   .pm { padding: 0; align-items: end; }
-  .pm-card { flex-direction: column; border-radius: 18px 18px 0 0; max-height: 92svh; }
+  .pm-card { flex-direction: column; border-radius: 14px 14px 0 0; max-height: calc(100svh - 4rem); }
   .pm-media img { max-height: 55svh; }
-  .pm-card { max-height: calc(100svh - 4rem); }
   .pm-nav { top: 0.6rem; width: 2.6rem; height: 2.6rem; transform: none; }
 }

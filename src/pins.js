@@ -11,6 +11,9 @@
 //   text   a line or two of description (the whole body, for a note)
 //   image  img(src, width, height): import the file from src/assets/pins/
 //   url    where the pin leads (required for 'link', optional otherwise)
+//   attach how it's stuck to the board: 'pin' | 'pins' | 'tape' | 'tapes' | 'clip'
+//          (left out, each pin gets one picked from its id, so the board varies)
+//   sticker a small badge on the corner: 'new' | 'star' | 'question' | 'tcq'
 // ─────────────────────────────────────────────────────────────────────────────
 
 import sixTo60 from './assets/pins/six-to-60.webp'
@@ -34,20 +37,13 @@ export const BOARDS = [
 
 export const PINS = [
   {
-    id: 'welcome',
-    type: 'note',
-    board: 'notes',
-    title: 'Welcome to the Pinboard',
-    text: 'A wall of things we found, made and loved: moments from our events, questions we couldn\u2019t stop thinking about, and links worth your time.',
-    date: '2026-12-20',
-  },
-  {
     id: 'goethe-workshop',
     type: 'photo',
     board: 'teaches',
     title: 'What? Why? Wow',
     text: 'A beginner\u2019s workshop on the art of quizzing, Goethe-Institut Chennai.',
     image: img(goethe, 960, 1280),
+    sticker: 'new',
     date: '2026-03-01',
   },
   {
@@ -57,6 +53,7 @@ export const PINS = [
     title: '6 to 60 Quizzes',
     text: '15 weeks of endless curiosity at KIS Cafe.',
     image: img(sixTo60, 1600, 1200),
+    sticker: 'star',
     date: '2026-02-01',
   },
   {
@@ -66,6 +63,7 @@ export const PINS = [
     title: 'From our Substack',
     text: 'Long reads on the stories behind the questions.',
     url: 'https://thecuriosityquotient.substack.com',
+    attach: 'clip',
     date: '2026-01-20',
   },
   {
@@ -83,6 +81,7 @@ export const PINS = [
     board: 'notes',
     title: 'Question of the week',
     text: 'Why is Chennai\u2019s Marina one of the longest natural urban beaches in the world, and what made it that way?',
+    sticker: 'question',
     date: '2025-08-22',
   },
   {
@@ -119,6 +118,7 @@ export const PINS = [
     title: 'The Curiosity Quotient',
     text: 'Everything we do, in one place.',
     url: 'https://tcqindia.com',
+    sticker: 'tcq',
     date: '2025-01-01',
   },
 ]

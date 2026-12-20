@@ -31,11 +31,20 @@ All content lives in [`src/pins.js`](src/pins.js).
   text: 'Part of the Unavu Project.',
   image: img(hungryQuiz, 1600, 1200), // photo file, width, height
   url: 'https://…',               // optional (required for 'link')
+  attach: 'tape',                 // optional: 'pin' | 'pins' | 'tape' | 'tapes' | 'clip'
+  sticker: 'new',                 // optional: 'new' | 'star' | 'question' | 'tcq'
   date: '2026-12-20',
 },
 ```
 
 Commit and push. The new pin goes live in about a minute.
+
+## Look
+
+The page is a cork board in a wooden frame (`src/assets/cork-*.svg` are the texture tiles).
+Each pin gets a slight tilt and an attachment picked from its `id`, so the board looks hand-pinned
+without any per-pin setup. Set `attach` to choose one yourself. The cats in the hero are the
+line drawing from the main site's intro (`src/cats.js`).
 
 ## Brand
 

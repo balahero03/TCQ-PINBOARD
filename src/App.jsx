@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { BOARDS, PINS } from './pins.js'
-import logoIcon from './assets/brand/logo-icon-brown.webp'
-import logoWordmark from './assets/brand/logo-wordmark-brown.webp'
+import { CAT_PATH } from './cats.js'
+import logoLockup from './assets/brand/logo-lockup-white.webp'
 import './App.css'
 
 const boardLabel = Object.fromEntries(BOARDS.map((b) => [b.id, b.label]))
@@ -11,6 +11,22 @@ const formatDate = (iso) =>
 
 const hostOf = (url) => {
   try { return new URL(url).hostname.replace(/^www\./, '') } catch { return url }
+}
+
+// Stable pseudo-random number per pin, so each pin keeps its tilt and
+// attachment between visits without storing them.
+const seedOf = (s) => [...s].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7)
+
+const ATTACHMENTS = ['pin', 'tape', 'pin', 'pins', 'tapes', 'clip']
+const PIN_COLOURS = ['orange', 'cream', 'maroon', 'white']
+
+function lookOf(pin) {
+  const seed = seedOf(pin.id)
+  return {
+    tilt: ((seed % 9) - 4) * 0.55, // -2.2deg .. 2.2deg
+    attach: pin.attach ?? ATTACHMENTS[seed % ATTACHMENTS.length],
+    colour: PIN_COLOURS[(seed >> 4) % PIN_COLOURS.length],
+  }
 }
 
 // ── Column count follows the viewport ───────────────────────────────────────
@@ -39,8 +55,8 @@ const closePin = () => {
 
 // Rough height of a card relative to its width, used to keep columns level.
 const estimate = (pin) => {
-  if (pin.image) return pin.image.h / pin.image.w + 0.35
-  return pin.type === 'note' ? 0.75 : 0.45
+  if (pin.image) return pin.image.h / pin.image.w + 0.4
+  return pin.type === 'note' ? 0.9 : 0.55
 }
 
 // Place each pin in the currently shortest column, so the board reads
@@ -81,64 +97,58 @@ export default function App() {
   const index = open ? list.indexOf(open) : -1
 
   return (
-    <div className="pb">
-      <header className="pb-header">
-        <a className="pb-brand" href="https://tcqindia.com" aria-label="The Curiosity Quotient home">
-          <img src={logoIcon} alt="" className="pb-brand-icon" />
-          <img src={logoWordmark} alt="The Curiosity Quotient" className="pb-brand-word" />
-        </a>
-        <a className="pb-back outline-btn" href="https://tcqindia.com">Visit tcqindia.com</a>
-      </header>
+    <div className="frame">
+      <div className="pb">
+        <header className="pb-header">
+          <a className="pb-brand" href="https://tcqindia.com" aria-label="The Curiosity Quotient home">
+            <img src={logoLockup} alt="The Curiosity Quotient" />
+          </a>
+          <a className="pb-back outline-btn" href="https://tcqindia.com">Visit tcqindia.com</a>
+        </header>
 
-      <section className="pb-intro">
-        <p className="pb-eyebrow"><span className="dot-line" />The Pinboard</p>
-        <h1>Things we found, made <em>and loved.</em></h1>
-        <p className="pb-lede">
-          Moments from our quizzes, circles, collabs and workshops, plus notes and links
-          worth your curiosity.
-        </p>
-      </section>
+        <Hero />
 
-      <nav className="pb-filters" aria-label="Filter pins">
-        <div className="pb-chips" role="tablist">
-          {[{ id: 'all', label: 'All' }, ...BOARDS].filter((b) => counts[b.id]).map((b) => (
-            <button
-              key={b.id}
-              role="tab"
-              aria-selected={board === b.id}
-              className={`pb-chip${board === b.id ? ' is-active' : ''}`}
-              onClick={() => setBoard(b.id)}
-            >
-              {b.label}<span className="pb-chip-count">{counts[b.id]}</span>
-            </button>
-          ))}
-        </div>
-        <input
-          className="pb-search"
-          type="search"
-          placeholder="Search pins"
-          aria-label="Search pins"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </nav>
+        <nav className="pb-filters" aria-label="Filter pins">
+          <div className="pb-chips" role="tablist">
+            {[{ id: 'all', label: 'All' }, ...BOARDS].filter((b) => counts[b.id]).map((b) => (
+              <button
+                key={b.id}
+                role="tab"
+                aria-selected={board === b.id}
+                className={`pb-chip${board === b.id ? ' is-active' : ''}`}
+                onClick={() => setBoard(b.id)}
+              >
+                {b.label}<span className="pb-chip-count">{counts[b.id]}</span>
+              </button>
+            ))}
+          </div>
+          <input
+            className="pb-search"
+            type="search"
+            placeholder="Search pins"
+            aria-label="Search pins"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </nav>
 
-      <main className="pb-board" style={{ '--cols': columns }}>
-        {visible.length === 0 ? (
-          <p className="pb-empty">Nothing pinned here yet.</p>
-        ) : (
-          distribute(visible, columns).map((col, i) => (
-            <div className="pb-col" key={i}>
-              {col.map((pin) => <PinCard key={pin.id} pin={pin} />)}
-            </div>
-          ))
-        )}
-      </main>
+        <main className="pb-board" style={{ '--cols': columns }}>
+          {visible.length === 0 ? (
+            <p className="pb-empty">Nothing pinned here yet.</p>
+          ) : (
+            distribute(visible, columns).map((col, i) => (
+              <div className="pb-col" key={i}>
+                {col.map((pin) => <PinCard key={pin.id} pin={pin} />)}
+              </div>
+            ))
+          )}
+        </main>
 
-      <footer className="pb-footer">
-        <span>The Curiosity Quotient · Chennai</span>
-        <a href="https://tcqindia.com">tcqindia.com</a>
-      </footer>
+        <footer className="pb-footer">
+          <span>The Curiosity Quotient · Chennai</span>
+          <a href="https://tcqindia.com">tcqindia.com</a>
+        </footer>
+      </div>
 
       {open && (
         <PinModal
@@ -152,33 +162,129 @@ export default function App() {
   )
 }
 
-function PinCard({ pin }) {
+// ── Hero: cut-out title, the welcome note, and the cats watching the board ──
+// Each letter is a scrap of paper; the look cycles so neighbours never match.
+const LETTER_LOOKS = ['cream', 'orange', 'white', 'brown', 'cream-serif', 'orange-serif']
+const LETTER_TILTS = [-4, 3, -2, 5, -3, 2, -5, 3]
+
+function Hero() {
   return (
-    <button
-      className={`pin pin--${pin.type}`}
-      onClick={() => openPin(pin.id)}
-      aria-label={`Open pin: ${pin.title}`}
-    >
-      {pin.image && (
-        <img
-          className="pin-img"
-          src={pin.image.src}
-          width={pin.image.w}
-          height={pin.image.h}
-          alt=""
-          loading="lazy"
-          decoding="async"
-        />
-      )}
-      <span className="pin-body">
-        <span className="pin-board">{boardLabel[pin.board]}</span>
-        <span className="pin-title">{pin.title}</span>
-        {pin.text && <span className="pin-text">{pin.text}</span>}
-        {pin.type === 'link' && pin.url && (
-          <span className="pin-host"><span className="dot-line" />{hostOf(pin.url)}</span>
+    <section className="hero">
+      <div className="hero-title">
+        <span className="hero-the">The</span>
+        <h1 className="hero-word" aria-label="Pinboard">
+          {'PINBOARD'.split('').map((ch, i) => (
+            <span
+              key={i}
+              aria-hidden="true"
+              className={`cut cut--${LETTER_LOOKS[(i * 5) % LETTER_LOOKS.length]}`}
+              style={{ '--tilt': `${LETTER_TILTS[i]}deg`, '--i': i }}
+            >
+              {ch}
+              {i === 0 && <span className="att-pin att-pin--cream cut-pin" />}
+              {i === 4 && <span className="att-tape cut-tape" />}
+            </span>
+          ))}
+        </h1>
+        <p className="hero-sub"><span className="dot-line" />Chennai&rsquo;s wall of curiosity</p>
+      </div>
+
+      <article className="welcome" aria-label="Welcome">
+        <span className="att-pin att-pin--orange welcome-pin" />
+        <h2>Welcome to the Pinboard</h2>
+        <p>
+          A wall of things we found, made and loved: moments from our events, questions we
+          couldn&rsquo;t stop thinking about, and links worth your time.
+        </p>
+        <span className="welcome-sign">TCQ</span>
+      </article>
+
+      <Cats />
+    </section>
+  )
+}
+
+function Cats() {
+  return (
+    <div className="cats" aria-hidden="true">
+      <svg viewBox="25 798 995 372" fill="none" overflow="visible">
+        <mask id="cats-draw" maskUnits="userSpaceOnUse" x="0" y="780" width="1040" height="400">
+          <path className="cats-reveal" d={CAT_PATH} pathLength="1" stroke="#fff" strokeWidth="14" strokeLinecap="round" />
+        </mask>
+        <path d={CAT_PATH} fill="var(--cream-light)" fillRule="evenodd" mask="url(#cats-draw)" />
+        <path className="cats-ground" d="M -3000 1078 L 36 1078" pathLength="1" />
+        <path className="cats-ground" d="M 1009 1054 L 4000 1054" pathLength="1" />
+      </svg>
+    </div>
+  )
+}
+
+// ── Things that hold a pin to the board ─────────────────────────────────────
+function Attachment({ kind, colour }) {
+  switch (kind) {
+    case 'tape':
+      return <span className="att-tape att-tape--top" />
+    case 'tapes':
+      return (
+        <>
+          <span className="att-tape att-tape--tl" />
+          <span className="att-tape att-tape--tr" />
+        </>
+      )
+    case 'clip':
+      return (
+        <svg className="att-clip" viewBox="0 0 22 64" aria-hidden="true">
+          <path d="M15 20 V48 a4 4 0 0 1 -8 0 V12 a7 7 0 0 1 14 0 V50 a10 10 0 0 1 -20 0 V22" />
+        </svg>
+      )
+    case 'pins':
+      return (
+        <>
+          <span className={`att-pin att-pin--${colour} att-pin--tl`} />
+          <span className={`att-pin att-pin--${colour} att-pin--tr`} />
+        </>
+      )
+    default:
+      return <span className={`att-pin att-pin--${colour} att-pin--top`} />
+  }
+}
+
+const STICKERS = { new: 'New', star: '★', question: '?', tcq: 'TCQ' }
+
+function PinCard({ pin }) {
+  const look = lookOf(pin)
+  return (
+    <div className={`pin-wrap pin-wrap--${look.attach}`} style={{ '--tilt': `${look.tilt}deg` }}>
+      <button
+        className={`pin pin--${pin.type}`}
+        onClick={() => openPin(pin.id)}
+        aria-label={`Open pin: ${pin.title}`}
+      >
+        {pin.image && (
+          <img
+            className="pin-img"
+            src={pin.image.src}
+            width={pin.image.w}
+            height={pin.image.h}
+            alt=""
+            loading="lazy"
+            decoding="async"
+          />
         )}
-      </span>
-    </button>
+        <span className="pin-body">
+          <span className="pin-board">{boardLabel[pin.board]}</span>
+          <span className="pin-title">{pin.title}</span>
+          {pin.text && <span className="pin-text">{pin.text}</span>}
+          {pin.type === 'link' && pin.url && (
+            <span className="pin-host"><span className="dot-line" />{hostOf(pin.url)}</span>
+          )}
+        </span>
+      </button>
+      <Attachment kind={look.attach} colour={look.colour} />
+      {pin.sticker && STICKERS[pin.sticker] && (
+        <span className={`stk stk--${pin.sticker}`} aria-hidden="true">{STICKERS[pin.sticker]}</span>
+      )}
+    </div>
   )
 }
 
