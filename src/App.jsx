@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { BOARDS, PINS } from './pins.js'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { CATEGORIES, PINS, WINGS } from './pins.js'
+import {
+  DEFAULT_FILTERS, SORTS, SOURCES, WHEN,
+  activeCount, dayOf, matches, monthKey, monthLabel, sortPins, startOfToday, tagOf,
+} from './filters.js'
 import { CAT_PATH } from './cats.js'
 import logoLockup from './assets/brand/logo-lockup-white.webp'
 import './App.css'
 
-const boardLabel = Object.fromEntries(BOARDS.map((b) => [b.id, b.label]))
-
-const formatDate = (iso) =>
-  new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
+const formatDay = (iso) =>
+  dayOf(iso).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 
 const hostOf = (url) => {
   try { return new URL(url).hostname.replace(/^www\./, '') } catch { return url }
@@ -55,14 +57,17 @@ const closePin = () => {
 
 // Rough height of a card relative to its width, used to keep columns level.
 const estimate = (pin) => {
-  if (pin.image) return pin.image.h / pin.image.w + 0.4
-  return pin.type === 'note' ? 0.9 : 0.55
+  if (pin.image) return pin.image.h / pin.image.w + 0.45
+  return pin.type === 'note' ? 0.9 : 0.6
 }
+const WELCOME_HEIGHT = 0.85
 
 // Place each pin in the currently shortest column, so the board reads
-// newest-first left to right instead of column by column.
+// newest-first left to right. The last column starts with the welcome note,
+// which sits under the "Visit tcqindia.com" button.
 function distribute(pins, count) {
   const cols = Array.from({ length: count }, () => ({ h: 0, pins: [] }))
+  cols[count - 1].h = WELCOME_HEIGHT
   for (const pin of pins) {
     const col = cols.reduce((a, b) => (b.h < a.h ? b : a))
     col.pins.push(pin)
@@ -71,30 +76,29 @@ function distribute(pins, count) {
   return cols.map((c) => c.pins)
 }
 
+const countBy = (key) => PINS.reduce((c, p) => ({ ...c, [p[key]]: (c[p[key]] ?? 0) + 1 }), {})
+const SOURCE_COUNTS = { all: PINS.length, ...countBy('source') }
+const MONTHS = [...new Set(PINS.map((p) => monthKey(p.date)))].sort().reverse()
+
 export default function App() {
-  const [board, setBoard] = useState('all')
+  const [filters, setFilters] = useState(DEFAULT_FILTERS)
   const [query, setQuery] = useState('')
   const columns = useColumns()
   const hash = useHash()
+  const [today] = useState(startOfToday)
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return PINS.filter((p) => board === 'all' || p.board === board).filter(
-      (p) => !q || `${p.title} ${p.text ?? ''} ${boardLabel[p.board]}`.toLowerCase().includes(q),
-    )
-  }, [board, query])
-
-  const counts = useMemo(() => {
-    const c = { all: PINS.length }
-    for (const p of PINS) c[p.board] = (c[p.board] ?? 0) + 1
-    return c
-  }, [])
+    return sortPins(PINS.filter((p) => matches(p, filters, q, today)), filters.sort, today)
+  }, [filters, query, today])
 
   const openIndex = visible.findIndex((p) => p.id === hash)
-  // A shared link can point at a pin hidden by the current filter: still open it.
+  // A shared link can point at a pin hidden by the current filters: still open it.
   const open = openIndex >= 0 ? visible[openIndex] : PINS.find((p) => p.id === hash)
   const list = openIndex >= 0 ? visible : PINS
   const index = open ? list.indexOf(open) : -1
+
+  const cols = distribute(visible, columns)
 
   return (
     <div className="frame">
@@ -107,41 +111,22 @@ export default function App() {
           <a className="pb-back outline-btn" href="https://tcqindia.com">Visit tcqindia.com</a>
         </header>
 
-        <Hero />
-
-        <nav className="pb-filters" aria-label="Filter pins">
-          <div className="pb-chips" role="tablist">
-            {[{ id: 'all', label: 'All' }, ...BOARDS].filter((b) => counts[b.id]).map((b) => (
-              <button
-                key={b.id}
-                role="tab"
-                aria-selected={board === b.id}
-                className={`pb-chip${board === b.id ? ' is-active' : ''}`}
-                onClick={() => setBoard(b.id)}
-              >
-                {b.label}<span className="pb-chip-count">{counts[b.id]}</span>
-              </button>
-            ))}
-          </div>
-          <input
-            className="pb-search"
-            type="search"
-            placeholder="Search pins"
-            aria-label="Search pins"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </nav>
+        <Toolbar filters={filters} setFilters={setFilters} query={query} setQuery={setQuery} shown={visible.length} />
 
         <main className="pb-board" style={{ '--cols': columns }}>
-          {visible.length === 0 ? (
-            <p className="pb-empty">Nothing pinned here yet.</p>
-          ) : (
-            distribute(visible, columns).map((col, i) => (
-              <div className="pb-col" key={i}>
-                {col.map((pin) => <PinCard key={pin.id} pin={pin} />)}
-              </div>
-            ))
+          {cols.map((col, i) => (
+            <div className="pb-col" key={i}>
+              {i === columns - 1 && <Welcome />}
+              {col.map((pin) => <PinCard key={pin.id} pin={pin} today={today} />)}
+            </div>
+          ))}
+          {visible.length === 0 && (
+            <div className="pb-empty">
+              <p>Nothing pinned here yet.</p>
+              <button className="outline-btn" onClick={() => { setFilters(DEFAULT_FILTERS); setQuery('') }}>
+                Clear filters
+              </button>
+            </div>
           )}
         </main>
 
@@ -149,6 +134,8 @@ export default function App() {
           <span>The Curiosity Quotient · Chennai</span>
           <a href="https://tcqindia.com">tcqindia.com</a>
         </footer>
+
+        <Cats />
       </div>
 
       {open && (
@@ -163,7 +150,137 @@ export default function App() {
   )
 }
 
-// ── Title (in the header) and hero: the welcome note and the cats ─────────
+// ── Toolbar: TCQ / other switch, Filters panel, search ───────────────────────
+function Toolbar({ filters, setFilters, query, setQuery, shown }) {
+  const [panelOpen, setPanelOpen] = useState(false)
+  const ref = useRef(null)
+  const set = (patch) => setFilters((f) => ({ ...f, ...patch }))
+  const active = activeCount(filters)
+
+  // Close the panel on Escape or a click outside the toolbar.
+  useEffect(() => {
+    if (!panelOpen) return
+    const onKey = (e) => { if (e.key === 'Escape') setPanelOpen(false) }
+    const onDown = (e) => { if (!ref.current?.contains(e.target)) setPanelOpen(false) }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('pointerdown', onDown)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('pointerdown', onDown)
+    }
+  }, [panelOpen])
+
+  return (
+    <nav className="pb-filters" aria-label="Filter pins" ref={ref}>
+      <div className="seg" role="tablist" aria-label="Whose events">
+        {SOURCES.map((s) => (
+          <button
+            key={s.id}
+            role="tab"
+            aria-selected={filters.source === s.id}
+            className={`seg-btn${filters.source === s.id ? ' is-active' : ''}`}
+            onClick={() => set({ source: s.id, wing: 'all', category: 'all' })}
+          >
+            {s.label}<span className="seg-count">{SOURCE_COUNTS[s.id] ?? 0}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="pb-tools">
+        <button
+          className={`filter-btn${panelOpen ? ' is-open' : ''}`}
+          aria-expanded={panelOpen}
+          aria-controls="filter-panel"
+          onClick={() => setPanelOpen((o) => !o)}
+        >
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M6 10h8M9 15h2" /></svg>
+          Filters
+          {active > 0 && <span className="filter-badge">{active}</span>}
+        </button>
+        <input
+          className="pb-search"
+          type="search"
+          placeholder="Search pins"
+          aria-label="Search pins"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+
+      {panelOpen && (
+        <div className="fp" id="filter-panel" role="region" aria-label="Filters">
+          {filters.source === 'tcq' && (
+            <ChipGroup
+              title="Wing"
+              options={[{ id: 'all', label: 'All wings' }, ...WINGS]}
+              value={filters.wing}
+              onChange={(wing) => set({ wing })}
+            />
+          )}
+          {filters.source === 'other' && (
+            <ChipGroup
+              title="Category"
+              options={[{ id: 'all', label: 'All kinds' }, ...CATEGORIES]}
+              value={filters.category}
+              onChange={(category) => set({ category })}
+            />
+          )}
+          {filters.source === 'all' && (
+            <p className="fp-hint">Pick <b>TCQ events</b> to filter by wing, or <b>Other events</b> to filter by kind.</p>
+          )}
+
+          <ChipGroup title="When" options={WHEN} value={filters.when} onChange={(when) => set({ when, month: '' })} />
+
+          <div className="fp-row">
+            <label className="fp-field">
+              <span className="fp-title">Month</span>
+              <select value={filters.month} onChange={(e) => set({ month: e.target.value, when: 'any' })}>
+                <option value="">Any month</option>
+                {MONTHS.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+              </select>
+            </label>
+            <label className="fp-field">
+              <span className="fp-title">Timeline</span>
+              <select value={filters.sort} onChange={(e) => set({ sort: e.target.value })}>
+                {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+              </select>
+            </label>
+          </div>
+
+          <div className="fp-foot">
+            <span>{shown} {shown === 1 ? 'pin' : 'pins'}</span>
+            <button className="fp-clear" onClick={() => setFilters((f) => ({ ...DEFAULT_FILTERS, source: f.source }))}>
+              Clear
+            </button>
+            <button className="outline-btn fp-done" onClick={() => setPanelOpen(false)}>Done</button>
+          </div>
+        </div>
+      )}
+    </nav>
+  )
+}
+
+function ChipGroup({ title, options, value, onChange }) {
+  return (
+    <div className="fp-group">
+      <span className="fp-title">{title}</span>
+      <div className="fp-chips">
+        {options.map((o) => (
+          <button
+            key={o.id}
+            aria-pressed={value === o.id}
+            className={`pb-chip${value === o.id ? ' is-active' : ''}`}
+            onClick={() => onChange(o.id)}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// ── Title (in the header) ───────────────────────────────────────────────────
 // Each letter is a scrap of paper; the look cycles so neighbours never match.
 const LETTER_LOOKS = ['cream', 'orange', 'white', 'brown', 'cream-serif', 'orange-serif']
 const LETTER_TILTS = [-4, 3, -2, 5, -3, 2, -5, 3]
@@ -191,24 +308,22 @@ function Title() {
   )
 }
 
-function Hero() {
+function Welcome() {
   return (
-    <section className="hero">
-      <article className="welcome" aria-label="Welcome">
-        <span className="att-pin att-pin--orange welcome-pin" />
-        <h2>Welcome to the Pinboard</h2>
-        <p>
-          A wall of things we found, made and loved: moments from our events, questions we
-          couldn&rsquo;t stop thinking about, and links worth your time.
-        </p>
-        <span className="welcome-sign">TCQ</span>
-      </article>
-
-      <Cats />
-    </section>
+    <article className="welcome" aria-label="Welcome">
+      <span className="att-pin att-pin--orange welcome-pin" />
+      <h2>Welcome to the Pinboard</h2>
+      <p>
+        A wall of things we found, made and loved: moments from our events, questions we
+        couldn&rsquo;t stop thinking about, and links worth your time.
+      </p>
+      <span className="welcome-sign">TCQ</span>
+    </article>
   )
 }
 
+// The cats from the main site's intro, fixed to the bottom of the screen with
+// their backs to us, watching the pins scroll past.
 function Cats() {
   return (
     <div className="cats" aria-hidden="true">
@@ -254,10 +369,12 @@ function Attachment({ kind, colour }) {
   }
 }
 
-const STICKERS = { new: 'New', star: '★', question: '?', tcq: 'TCQ' }
+const STICKERS = { new: 'New', star: '★', question: '?', tcq: 'TCQ', today: 'Today' }
 
-function PinCard({ pin }) {
+function PinCard({ pin, today }) {
   const look = lookOf(pin)
+  const isToday = dayOf(pin.date).getTime() === today.getTime()
+  const sticker = isToday ? 'today' : pin.sticker
   return (
     <div className={`pin-wrap pin-wrap--${look.attach}`} style={{ '--tilt': `${look.tilt}deg` }}>
       <button
@@ -277,8 +394,9 @@ function PinCard({ pin }) {
           />
         )}
         <span className="pin-body">
-          <span className="pin-board">{boardLabel[pin.board]}</span>
+          <span className="pin-board">{tagOf(pin)}</span>
           <span className="pin-title">{pin.title}</span>
+          <span className="pin-when">{formatDay(pin.date)}{pin.time && ` · ${pin.time}`}{pin.venue && ` · ${pin.venue}`}</span>
           {pin.text && <span className="pin-text">{pin.text}</span>}
           {pin.type === 'link' && pin.url && (
             <span className="pin-host"><span className="dot-line" />{hostOf(pin.url)}</span>
@@ -286,8 +404,8 @@ function PinCard({ pin }) {
         </span>
       </button>
       <Attachment kind={look.attach} colour={look.colour} />
-      {pin.sticker && STICKERS[pin.sticker] && (
-        <span className={`stk stk--${pin.sticker}`} aria-hidden="true">{STICKERS[pin.sticker]}</span>
+      {sticker && STICKERS[sticker] && (
+        <span className={`stk stk--${sticker}`} aria-hidden="true">{STICKERS[sticker]}</span>
       )}
     </div>
   )
@@ -331,8 +449,9 @@ function PinModal({ pin, onClose, onPrev, onNext }) {
           </div>
         )}
         <div className="pm-info">
-          <span className="pin-board">{boardLabel[pin.board]} · {formatDate(pin.date)}</span>
+          <span className="pin-board">{tagOf(pin)}</span>
           <h2>{pin.title}</h2>
+          <span className="pm-when">{formatDay(pin.date)}{pin.time && ` · ${pin.time}`}{pin.venue && ` · ${pin.venue}`}</span>
           {pin.text && <p>{pin.text}</p>}
           <div className="pm-actions">
             {pin.url && (

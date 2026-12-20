@@ -20,24 +20,35 @@ All content lives in [`src/pins.js`](src/pins.js).
 
 1. For a photo pin, put the image (ideally `.webp`, under ~1600px on the long side) in `src/assets/pins/`.
 2. Import it at the top of `pins.js`.
-3. Add an object to the start of `PINS` (newest first):
+3. Add an object to `PINS` (order doesn't matter: the board sorts by date):
 
 ```js
 {
   id: 'hungry-quiz',              // unique; share link: pinboard.tcqindia.com/#hungry-quiz
   type: 'photo',                  // 'photo' | 'note' | 'link'
-  board: 'quizzes',               // one of BOARDS
+  source: 'tcq',                  // 'tcq' (our events) | 'other' (anyone else's)
+  wing: 'quizzes',                // for 'tcq': quizzes | circles | collabs | writes | teaches
+  // category: 'talk',            // for 'other': quiz | talk | workshop | music | screening | meetup | other
+  // org: 'Some Collective',      // for 'other': who runs it
   title: 'The Hungry Quiz',
+  date: '2026-12-20',             // the event day: drives Today / This week / Upcoming
+  time: '8 PM',                   // optional
+  venue: 'Kraft Collective',      // optional
   text: 'Part of the Unavu Project.',
   image: img(hungryQuiz, 1600, 1200), // photo file, width, height
   url: 'https://…',               // optional (required for 'link')
   attach: 'tape',                 // optional: 'pin' | 'pins' | 'tape' | 'tapes' | 'clip'
   sticker: 'new',                 // optional: 'new' | 'star' | 'question' | 'tcq'
-  date: '2026-12-20',
 },
 ```
 
 Commit and push. The new pin goes live in about a minute.
+
+## Filters
+
+The toolbar switches between All, TCQ events and Other events. The Filters panel then offers
+wings (TCQ) or categories (other), When (today, this week, this weekend, this month, upcoming,
+past), a month picker and the timeline order. The rules live in `src/filters.js`.
 
 ## Look
 
