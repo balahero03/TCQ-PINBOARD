@@ -1,0 +1,43 @@
+# TCQ Pinboard
+
+The pinboard for The Curiosity Quotient, live at **https://pinboard.tcqindia.com**.
+It's a separate site from the main one at tcqindia.com (repo `balahero03/TCQ`).
+
+Vite + React, no backend. Each push to `main` deploys to Vercel automatically.
+
+## Run locally
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # production build to dist/
+npm run lint
+```
+
+## Adding a pin
+
+All content lives in [`src/pins.js`](src/pins.js).
+
+1. For a photo pin, put the image (ideally `.webp`, under ~1600px on the long side) in `src/assets/pins/`.
+2. Import it at the top of `pins.js`.
+3. Add an object to the start of `PINS` (newest first):
+
+```js
+{
+  id: 'hungry-quiz',              // unique; share link: pinboard.tcqindia.com/#hungry-quiz
+  type: 'photo',                  // 'photo' | 'note' | 'link'
+  board: 'quizzes',               // one of BOARDS
+  title: 'The Hungry Quiz',
+  text: 'Part of the Unavu Project.',
+  image: img(hungryQuiz, 1600, 1200), // photo file, width, height
+  url: 'https://…',               // optional (required for 'link')
+  date: '2026-12-20',
+},
+```
+
+Commit and push. The new pin goes live in about a minute.
+
+## Brand
+
+The colours, the Outfit and Newsreader fonts, `.dot-line` and `.outline-btn` match the main site's `src/index.css`.
+The logo files in `src/assets/brand/` are copied from the main repo. Don't recolour them.

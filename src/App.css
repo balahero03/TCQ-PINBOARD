@@ -1,0 +1,278 @@
+/* ── Page frame ─────────────────────────────────────────────────────────── */
+.pb {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  border-top: 2px solid var(--brown);
+}
+
+.pb-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 24px var(--gutter);
+}
+.pb-brand { display: flex; align-items: center; gap: 0.7rem; text-decoration: none; }
+.pb-brand-icon { height: 44px; width: auto; }
+.pb-brand-word { height: 30px; width: auto; }
+.pb-back { color: var(--brown); padding: 0.6rem 1.3rem; font-size: 0.72rem; }
+
+/* ── Intro ──────────────────────────────────────────────────────────────── */
+.pb-intro { padding: clamp(2rem, 6vw, 4.5rem) var(--gutter) clamp(1.5rem, 3vw, 2.5rem); max-width: 60rem; }
+.pb-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--orange-deep);
+}
+.pb-intro h1 {
+  font-size: clamp(2.3rem, 6vw, 4.6rem);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+}
+.pb-intro h1 em {
+  font-family: 'Newsreader', serif;
+  font-style: italic;
+  font-weight: 400;
+  color: var(--orange-deep);
+}
+.pb-lede { margin-top: 1.25rem; max-width: 38rem; font-size: var(--fs-body); line-height: 1.6; opacity: 0.85; }
+
+/* ── Filters ────────────────────────────────────────────────────────────── */
+.pb-filters {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem var(--gutter);
+  background: color-mix(in srgb, var(--cream-light) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid color-mix(in srgb, var(--brown) 12%, transparent);
+}
+.pb-chips { display: flex; gap: 0.5rem; overflow-x: auto; scrollbar-width: none; }
+.pb-chips::-webkit-scrollbar { display: none; }
+.pb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 1rem;
+  border: 1.5px solid var(--brown);
+  border-radius: 100px;
+  background: transparent;
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+.pb-chip:hover { background: var(--cream-dark); }
+.pb-chip.is-active { background: var(--brown); color: var(--cream-light); }
+.pb-chip-count { font-size: 0.7rem; font-weight: 500; opacity: 0.6; }
+
+.pb-search {
+  flex: 0 1 16rem;
+  min-width: 9rem;
+  padding: 0.55rem 1rem;
+  border: 1.5px solid color-mix(in srgb, var(--brown) 25%, transparent);
+  border-radius: 100px;
+  background: var(--white);
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--brown);
+  outline: none;
+}
+.pb-search:focus { border-color: var(--orange); }
+
+/* ── Board (JS-balanced columns) ───────────────────────────────────────── */
+.pb-board {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: clamp(0.9rem, 1.6vw, 1.4rem);
+  align-items: start;
+  padding: clamp(1.25rem, 3vw, 2.25rem) var(--gutter) 4rem;
+}
+.pb-col { display: flex; flex-direction: column; gap: clamp(0.9rem, 1.6vw, 1.4rem); }
+.pb-empty { grid-column: 1 / -1; padding: 4rem 0; text-align: center; opacity: 0.6; }
+
+/* ── Pin cards ──────────────────────────────────────────────────────────── */
+.pin {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border: none;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--white);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(56, 37, 37, 0.06), 0 6px 18px rgba(56, 37, 37, 0.06);
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.3s;
+  animation: pin-in 0.45s ease-out both;
+}
+.pin:hover { transform: translateY(-4px); box-shadow: 0 2px 4px rgba(56, 37, 37, 0.08), 0 14px 32px rgba(56, 37, 37, 0.12); }
+.pin:focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; }
+
+@keyframes pin-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.pin-img { width: 100%; height: auto; background: var(--cream-dark); }
+.pin-body { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.95rem 1.1rem 1.1rem; }
+.pin-board {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--orange-deep);
+}
+.pin-title { font-size: 1.05rem; font-weight: 700; line-height: 1.25; }
+.pin-text { font-size: var(--fs-body-sm); line-height: 1.5; opacity: 0.8; }
+.pin-host { display: flex; align-items: center; gap: 0.7rem; margin-top: 0.4rem; font-size: 0.8rem; font-weight: 600; }
+.pin-host .dot-line { width: 1.4rem; }
+
+/* Notes: a pinned paper slip, set in the serif accent face */
+.pin--note { background: var(--cream-dark); }
+.pin--note::before {
+  content: '';
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--orange);
+  box-shadow: 0 2px 3px rgba(56, 37, 37, 0.3);
+  transform: translateX(-50%);
+}
+.pin--note .pin-body { padding: 2.1rem 1.4rem 1.5rem; }
+.pin--note .pin-title { font-family: 'Newsreader', serif; font-style: italic; font-weight: 400; font-size: 1.5rem; }
+.pin--note .pin-text { font-size: var(--fs-body); opacity: 0.85; }
+
+/* Links: dark card, like the maroon contrast sections on the main site */
+.pin--link { background: var(--brown); color: var(--cream-light); }
+.pin--link .pin-board { color: var(--orange); }
+
+/* ── Footer ─────────────────────────────────────────────────────────────── */
+.pb-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.5rem var(--gutter);
+  background: var(--brown);
+  color: var(--cream-light);
+  font-size: 0.82rem;
+}
+.pb-footer a { color: var(--orange); text-decoration: none; font-weight: 600; }
+
+/* ── Pin modal ──────────────────────────────────────────────────────────── */
+.pm {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: clamp(0.75rem, 4vw, 3rem);
+  background: rgba(46, 28, 28, 0.82);
+  backdrop-filter: blur(4px);
+  animation: fade 0.2s ease-out;
+}
+@keyframes fade { from { opacity: 0; } }
+
+.pm-card {
+  position: relative;
+  display: flex;
+  width: min(1100px, 100%);
+  max-height: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--cream-light);
+  animation: pin-in 0.3s ease-out;
+}
+.pm-card--note, .pm-card--link { width: min(560px, 100%); }
+.pm-card--note { background: var(--cream-dark); }
+
+.pm-media {
+  flex: 1.5;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  background: var(--maroon);
+}
+.pm-media img { width: 100%; height: 100%; max-height: calc(100svh - 6rem); object-fit: contain; }
+
+.pm-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+  overflow-y: auto;
+}
+.pm-info h2 { font-size: clamp(1.6rem, 2.6vw, 2.2rem); line-height: 1.1; }
+.pm-card--note .pm-info h2 { font-family: 'Newsreader', serif; font-style: italic; font-weight: 400; }
+.pm-info p { font-size: var(--fs-body); line-height: 1.6; opacity: 0.85; }
+.pm-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: auto; padding-top: 1rem; color: var(--brown); }
+
+.pm-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  width: 2.4rem;
+  height: 2.4rem;
+  border: none;
+  border-radius: 50%;
+  background: var(--cream-light);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.pm-nav {
+  position: fixed;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 3.2rem;
+  height: 3.2rem;
+  border: 1.5px solid var(--cream-light);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: background-color 0.2s;
+}
+.pm-nav:hover { background: rgba(250, 243, 230, 0.15); }
+.pm-nav .dot-line { width: 1.3rem; }
+.pm-nav--prev { left: 1rem; }
+.pm-nav--next { right: 1rem; }
+
+/* ── Phones ─────────────────────────────────────────────────────────────── */
+@media (max-width: 760px) {
+  .pb-header { padding: 18px var(--gutter); }
+  .pb-brand-icon { height: 36px; }
+  .pb-brand-word { height: 22px; }
+  .pb-back { display: none; }
+  .pb-filters { flex-direction: column; align-items: stretch; gap: 0.7rem; }
+  .pb-search { flex-basis: auto; }
+
+  .pm { padding: 0; align-items: end; }
+  .pm-card { flex-direction: column; border-radius: 18px 18px 0 0; max-height: 92svh; }
+  .pm-media img { max-height: 55svh; }
+  .pm-card { max-height: calc(100svh - 4rem); }
+  .pm-nav { top: 0.6rem; width: 2.6rem; height: 2.6rem; transform: none; }
+}
