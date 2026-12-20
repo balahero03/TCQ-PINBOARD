@@ -46,7 +46,8 @@ Commit and push. The new pin goes live in about a minute.
 
 ## Filters
 
-The toolbar switches between All, TCQ events and Other events. The Filters panel then offers
+The Filters button (top right, and floating once you scroll) opens a pop-up with search, the
+All / TCQ events / Other events switch, and then
 wings (TCQ) or categories (other), When (today, this week, this weekend, this month, upcoming,
 past), a month picker and the timeline order. The rules live in `src/filters.js`.
 

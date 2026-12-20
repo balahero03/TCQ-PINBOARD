@@ -100,6 +100,17 @@ export default function App() {
 
   const cols = distribute(visible, columns)
 
+  const [panelOpen, setPanelOpen] = useState(false)
+  const active = activeCount(filters) + (filters.source !== 'all') + (query.trim() !== '')
+  // Once the header's Filters button scrolls away, a floating copy takes over.
+  const headerBtn = useRef(null)
+  const [headerBtnVisible, setHeaderBtnVisible] = useState(true)
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => setHeaderBtnVisible(e.isIntersecting))
+    io.observe(headerBtn.current)
+    return () => io.disconnect()
+  }, [])
+
   return (
     <div className="frame">
       <div className="pb">
@@ -108,10 +119,8 @@ export default function App() {
             <img src={logoLockup} alt="The Curiosity Quotient" />
           </a>
           <Title />
-          <a className="pb-back outline-btn" href="https://tcqindia.com">Visit tcqindia.com</a>
+          <FilterButton ref={headerBtn} active={active} open={panelOpen} onClick={() => setPanelOpen(true)} />
         </header>
-
-        <Toolbar filters={filters} setFilters={setFilters} query={query} setQuery={setQuery} shown={visible.length} />
 
         <main className="pb-board" style={{ '--cols': columns }}>
           {cols.map((col, i) => (
@@ -138,6 +147,24 @@ export default function App() {
         <Cats />
       </div>
 
+      <FilterButton
+        floating
+        hidden={headerBtnVisible}
+        active={active}
+        open={panelOpen}
+        onClick={() => setPanelOpen(true)}
+      />
+      {panelOpen && (
+        <FilterPopup
+          filters={filters}
+          setFilters={setFilters}
+          query={query}
+          setQuery={setQuery}
+          shown={visible.length}
+          onClose={() => setPanelOpen(false)}
+        />
+      )}
+
       {open && (
         <PinModal
           pin={open}
@@ -150,54 +177,47 @@ export default function App() {
   )
 }
 
-// ── Toolbar: TCQ / other switch, Filters panel, search ───────────────────────
-function Toolbar({ filters, setFilters, query, setQuery, shown }) {
-  const [panelOpen, setPanelOpen] = useState(false)
-  const ref = useRef(null)
-  const set = (patch) => setFilters((f) => ({ ...f, ...patch }))
-  const active = activeCount(filters)
+// ── Filters: a button in the header that opens a pop-up ─────────────────────
+function FilterButton({ ref, active, open, onClick, floating = false, hidden = false }) {
+  return (
+    <button
+      ref={ref}
+      className={`filter-btn${floating ? ' filter-btn--float' : ''}${hidden ? ' is-hidden' : ''}`}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-hidden={hidden || undefined}
+      tabIndex={hidden ? -1 : undefined}
+      onClick={onClick}
+    >
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M6 10h8M9 15h2" /></svg>
+      Filters
+      {active > 0 && <span className="filter-badge">{active}</span>}
+    </button>
+  )
+}
 
-  // Close the panel on Escape or a click outside the toolbar.
+function FilterPopup({ filters, setFilters, query, setQuery, shown, onClose }) {
+  const set = (patch) => setFilters((f) => ({ ...f, ...patch }))
+  const searchRef = useRef(null)
+
   useEffect(() => {
-    if (!panelOpen) return
-    const onKey = (e) => { if (e.key === 'Escape') setPanelOpen(false) }
-    const onDown = (e) => { if (!ref.current?.contains(e.target)) setPanelOpen(false) }
+    const onKey = (e) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
-    window.addEventListener('pointerdown', onDown)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      window.removeEventListener('pointerdown', onDown)
-    }
-  }, [panelOpen])
+    // Phones would pop the keyboard up over the sheet, so only focus search on wide screens.
+    if (window.innerWidth > 760) searchRef.current?.focus()
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
 
   return (
-    <nav className="pb-filters" aria-label="Filter pins" ref={ref}>
-      <div className="seg" role="tablist" aria-label="Whose events">
-        {SOURCES.map((s) => (
-          <button
-            key={s.id}
-            role="tab"
-            aria-selected={filters.source === s.id}
-            className={`seg-btn${filters.source === s.id ? ' is-active' : ''}`}
-            onClick={() => set({ source: s.id, wing: 'all', category: 'all' })}
-          >
-            {s.label}<span className="seg-count">{SOURCE_COUNTS[s.id] ?? 0}</span>
-          </button>
-        ))}
-      </div>
+    <div className="fp-layer" onClick={onClose}>
+      <div className="fp" role="dialog" aria-modal="true" aria-label="Filters" onClick={(e) => e.stopPropagation()}>
+        <div className="fp-head">
+          <span className="fp-heading">Filters</span>
+          <button className="fp-x" onClick={onClose} aria-label="Close filters">×</button>
+        </div>
 
-      <div className="pb-tools">
-        <button
-          className={`filter-btn${panelOpen ? ' is-open' : ''}`}
-          aria-expanded={panelOpen}
-          aria-controls="filter-panel"
-          onClick={() => setPanelOpen((o) => !o)}
-        >
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M6 10h8M9 15h2" /></svg>
-          Filters
-          {active > 0 && <span className="filter-badge">{active}</span>}
-        </button>
         <input
+          ref={searchRef}
           className="pb-search"
           type="search"
           placeholder="Search pins"
@@ -205,58 +225,67 @@ function Toolbar({ filters, setFilters, query, setQuery, shown }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-      </div>
 
-      {panelOpen && (
-        <div className="fp" id="filter-panel" role="region" aria-label="Filters">
-          {filters.source === 'tcq' && (
-            <ChipGroup
-              title="Wing"
-              options={[{ id: 'all', label: 'All wings' }, ...WINGS]}
-              value={filters.wing}
-              onChange={(wing) => set({ wing })}
-            />
-          )}
-          {filters.source === 'other' && (
-            <ChipGroup
-              title="Category"
-              options={[{ id: 'all', label: 'All kinds' }, ...CATEGORIES]}
-              value={filters.category}
-              onChange={(category) => set({ category })}
-            />
-          )}
-          {filters.source === 'all' && (
-            <p className="fp-hint">Pick <b>TCQ events</b> to filter by wing, or <b>Other events</b> to filter by kind.</p>
-          )}
-
-          <ChipGroup title="When" options={WHEN} value={filters.when} onChange={(when) => set({ when, month: '' })} />
-
-          <div className="fp-row">
-            <label className="fp-field">
-              <span className="fp-title">Month</span>
-              <select value={filters.month} onChange={(e) => set({ month: e.target.value, when: 'any' })}>
-                <option value="">Any month</option>
-                {MONTHS.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
-              </select>
-            </label>
-            <label className="fp-field">
-              <span className="fp-title">Timeline</span>
-              <select value={filters.sort} onChange={(e) => set({ sort: e.target.value })}>
-                {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-              </select>
-            </label>
-          </div>
-
-          <div className="fp-foot">
-            <span>{shown} {shown === 1 ? 'pin' : 'pins'}</span>
-            <button className="fp-clear" onClick={() => setFilters((f) => ({ ...DEFAULT_FILTERS, source: f.source }))}>
-              Clear
-            </button>
-            <button className="outline-btn fp-done" onClick={() => setPanelOpen(false)}>Done</button>
+        <div className="fp-group">
+          <span className="fp-title">Show</span>
+          <div className="seg" role="radiogroup" aria-label="Whose events">
+            {SOURCES.map((s) => (
+              <button
+                key={s.id}
+                role="radio"
+                aria-checked={filters.source === s.id}
+                className={`seg-btn${filters.source === s.id ? ' is-active' : ''}`}
+                onClick={() => set({ source: s.id, wing: 'all', category: 'all' })}
+              >
+                {s.label}<span className="seg-count">{SOURCE_COUNTS[s.id] ?? 0}</span>
+              </button>
+            ))}
           </div>
         </div>
-      )}
-    </nav>
+
+        {filters.source === 'tcq' && (
+          <ChipGroup
+            title="Wing"
+            options={[{ id: 'all', label: 'All wings' }, ...WINGS]}
+            value={filters.wing}
+            onChange={(wing) => set({ wing })}
+          />
+        )}
+        {filters.source === 'other' && (
+          <ChipGroup
+            title="Category"
+            options={[{ id: 'all', label: 'All kinds' }, ...CATEGORIES]}
+            value={filters.category}
+            onChange={(category) => set({ category })}
+          />
+        )}
+
+        <ChipGroup title="When" options={WHEN} value={filters.when} onChange={(when) => set({ when, month: '' })} />
+
+        <div className="fp-row">
+          <label className="fp-field">
+            <span className="fp-title">Month</span>
+            <select value={filters.month} onChange={(e) => set({ month: e.target.value, when: 'any' })}>
+              <option value="">Any month</option>
+              {MONTHS.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+            </select>
+          </label>
+          <label className="fp-field">
+            <span className="fp-title">Timeline</span>
+            <select value={filters.sort} onChange={(e) => set({ sort: e.target.value })}>
+              {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+            </select>
+          </label>
+        </div>
+
+        <div className="fp-foot">
+          <button className="fp-clear" onClick={() => { setFilters(DEFAULT_FILTERS); setQuery('') }}>Clear all</button>
+          <button className="fp-show" onClick={onClose}>
+            Show {shown} {shown === 1 ? 'pin' : 'pins'}
+          </button>
+        </div>
+      </div>
+    </div>
   )
 }
 
