@@ -103,6 +103,7 @@ export default function App() {
           <a className="pb-brand" href="https://tcqindia.com" aria-label="The Curiosity Quotient home">
             <img src={logoLockup} alt="The Curiosity Quotient" />
           </a>
+          <Title />
           <a className="pb-back outline-btn" href="https://tcqindia.com">Visit tcqindia.com</a>
         </header>
 
@@ -162,33 +163,37 @@ export default function App() {
   )
 }
 
-// ── Hero: cut-out title, the welcome note, and the cats watching the board ──
+// ── Title (in the header) and hero: the welcome note and the cats ─────────
 // Each letter is a scrap of paper; the look cycles so neighbours never match.
 const LETTER_LOOKS = ['cream', 'orange', 'white', 'brown', 'cream-serif', 'orange-serif']
 const LETTER_TILTS = [-4, 3, -2, 5, -3, 2, -5, 3]
 
+function Title() {
+  return (
+    <div className="hero-title">
+      <span className="hero-the">The</span>
+      <h1 className="hero-word" aria-label="The Pinboard">
+        {'PINBOARD'.split('').map((ch, i) => (
+          <span
+            key={i}
+            aria-hidden="true"
+            className={`cut cut--${LETTER_LOOKS[(i * 5) % LETTER_LOOKS.length]}`}
+            style={{ '--tilt': `${LETTER_TILTS[i]}deg`, '--i': i }}
+          >
+            {ch}
+            {i === 0 && <span className="att-pin att-pin--cream cut-pin" />}
+            {i === 4 && <span className="att-tape cut-tape" />}
+          </span>
+        ))}
+      </h1>
+      <p className="hero-sub">Chennai&rsquo;s wall of curiosity</p>
+    </div>
+  )
+}
+
 function Hero() {
   return (
     <section className="hero">
-      <div className="hero-title">
-        <span className="hero-the">The</span>
-        <h1 className="hero-word" aria-label="Pinboard">
-          {'PINBOARD'.split('').map((ch, i) => (
-            <span
-              key={i}
-              aria-hidden="true"
-              className={`cut cut--${LETTER_LOOKS[(i * 5) % LETTER_LOOKS.length]}`}
-              style={{ '--tilt': `${LETTER_TILTS[i]}deg`, '--i': i }}
-            >
-              {ch}
-              {i === 0 && <span className="att-pin att-pin--cream cut-pin" />}
-              {i === 4 && <span className="att-tape cut-tape" />}
-            </span>
-          ))}
-        </h1>
-        <p className="hero-sub"><span className="dot-line" />Chennai&rsquo;s wall of curiosity</p>
-      </div>
-
       <article className="welcome" aria-label="Welcome">
         <span className="att-pin att-pin--orange welcome-pin" />
         <h2>Welcome to the Pinboard</h2>

@@ -37,12 +37,13 @@ body {
 
 /* ── Header ─────────────────────────────────────────────────────────────── */
 .pb-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
   gap: 1rem;
-  padding: 22px var(--gutter);
+  padding: 22px var(--gutter) 0;
 }
+.pb-back { justify-self: end; }
 .pb-brand img { height: 46px; width: auto; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4)); }
 .pb-back { color: var(--cream-light); padding: 0.6rem 1.3rem; font-size: 0.72rem; }
 
@@ -50,20 +51,21 @@ body {
 .hero {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: end;
   gap: clamp(2rem, 5vw, 5rem);
-  padding: clamp(1.5rem, 5vw, 4rem) var(--gutter) 0;
+  padding: clamp(1.5rem, 3vw, 2.5rem) var(--gutter) 0;
 }
 
-.hero-title { position: relative; padding-top: 1.6rem; }
+.hero-title { position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 0.7rem; }
 .hero-the {
   position: absolute;
-  top: -0.4rem;
-  left: 0.2rem;
+  top: -0.3rem;
+  left: -0.6rem;
+  z-index: 1;
   font-family: 'Newsreader', serif;
   font-style: italic;
-  font-size: clamp(1.6rem, 3.2vw, 2.8rem);
+  font-size: clamp(1rem, 1.6vw, 1.5rem);
   color: var(--cream-light);
   transform: rotate(-7deg);
   text-shadow: 0 2px 3px rgba(0, 0, 0, 0.35);
@@ -73,7 +75,7 @@ body {
   display: flex;
   flex-wrap: nowrap;
   gap: 0.07em;
-  font-size: clamp(2.4rem, 5.6vw, 6.4rem);
+  font-size: clamp(1.5rem, 3.2vw, 3rem);
   line-height: 1;
   filter: var(--shadow-sm) drop-shadow(0 6px 8px rgba(20, 10, 8, 0.25));
 }
@@ -118,11 +120,10 @@ body {
 .hero-sub {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  margin-top: 1.6rem;
-  font-size: 0.78rem;
+  margin-top: 0.8rem;
+  font-size: 0.62rem;
   font-weight: 700;
-  letter-spacing: 0.3em;
+  letter-spacing: 0.32em;
   text-transform: uppercase;
   color: var(--cream-light);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
@@ -132,6 +133,7 @@ body {
 .welcome {
   position: relative;
   justify-self: center;
+  align-self: center;
   max-width: 26rem;
   padding: 2.4rem 1.8rem 1.6rem 2.6rem;
   color: var(--brown);
@@ -173,10 +175,9 @@ body {
 /* The cats from the main site's intro, sat with their backs to us, watching
    the board. The line under them runs off both edges of the page. */
 .cats {
-  grid-column: 1 / -1;
   justify-self: end;
-  width: min(520px, 62%);
-  margin: clamp(0.5rem, 2vw, 1.5rem) 4% 0 0;
+  width: min(520px, 100%);
+  margin-right: 4%;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
 }
 .cats svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -513,13 +514,15 @@ body {
 
 /* ── Phones ─────────────────────────────────────────────────────────────── */
 @media (max-width: 760px) {
-  .pb-header { padding: 16px var(--gutter); }
-  .pb-brand img { height: 36px; }
+  .pb-header { grid-template-columns: 1fr; justify-items: center; gap: 1.6rem; padding: 16px var(--gutter) 0; }
+  .pb-brand { justify-self: start; }
+  .pb-brand img { height: 32px; }
   .pb-back { display: none; }
 
   .hero { grid-template-columns: 1fr; gap: 2.2rem; }
-  .hero-word { font-size: 9.2vw; }
-  .hero-sub { letter-spacing: 0.2em; font-size: 0.7rem; }
+  .hero-word { font-size: 8.6vw; }
+  .hero-the { font-size: 1.1rem; }
+  .hero-sub { letter-spacing: 0.22em; font-size: 0.6rem; }
   .welcome { justify-self: stretch; max-width: none; --note-tilt: 1.2deg; }
   .cats { width: 88%; margin-right: 0; justify-self: center; }
 
@@ -531,4 +534,10 @@ body {
   .pm-card { flex-direction: column; border-radius: 14px 14px 0 0; max-height: calc(100svh - 4rem); }
   .pm-media img { max-height: 55svh; }
   .pm-nav { top: 0.6rem; width: 2.6rem; height: 2.6rem; transform: none; }
+}
+
+/* Tablets: the header holds logo, title and button side by side, so tighten the edges */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .pb-back { padding: 0.5rem 0.9rem; font-size: 0.62rem; letter-spacing: 0.08em; }
+  .pb-brand img { height: 36px; }
 }
