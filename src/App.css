@@ -46,14 +46,26 @@ body {
 .pb-brand img { height: 46px; width: auto; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4)); }
 
 /* ── Title ──────────────────────────────────────────────────────────────── */
-.hero-title { position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 0.7rem; color: inherit; text-decoration: none; }
+/* The title link shrinks to the letters, so "The" is placed against the word
+   itself (not the header width) on every page and screen size. */
+.hero-title {
+  position: relative;
+  justify-self: center;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  width: fit-content;
+  padding-top: 0.7rem;
+  color: inherit;
+  text-decoration: none;
+}
 .hero-title:focus-visible { outline: 2px solid var(--orange); outline-offset: 6px; border-radius: 4px; }
 .hero-title--small .hero-word { font-size: clamp(1.2rem, 2.2vw, 2rem); }
 .hero-title--small .hero-the { font-size: clamp(0.85rem, 1.2vw, 1.15rem); }
 .hero-the {
   position: absolute;
-  top: -0.3rem;
-  left: -0.6rem;
+  top: -0.4em;
+  left: -0.85em;
   z-index: 1;
   font-family: 'Newsreader', serif;
   font-style: italic;
@@ -106,8 +118,11 @@ body {
   to   { opacity: 1; transform: rotate(var(--tilt)); }
 }
 
-.cut-pin { top: -0.12em; left: 50%; transform: translateX(-50%); width: 0.17em; height: 0.17em; min-width: 12px; min-height: 12px; }
-.cut-tape { top: -0.16em; left: 50%; width: 0.8em; height: 0.2em; transform: translateX(-50%) rotate(-8deg); }
+/* Pin and tape on the letters scale with the letters. ".cut" in front makes
+   these win over the general .att-pin / .att-tape sizes further down. The pin
+   sits on the right of the P so "The" has the top-left corner. */
+.cut .cut-pin { top: -0.1em; left: 74%; transform: translateX(-50%); width: 0.2em; height: 0.2em; min-width: 7px; min-height: 7px; }
+.cut .cut-tape { top: -0.14em; left: 50%; width: 0.9em; height: 0.22em; transform: translateX(-50%) rotate(-8deg); }
 
 .hero-sub {
   display: flex;
