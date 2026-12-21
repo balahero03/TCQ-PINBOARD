@@ -1,6 +1,7 @@
-// Filtering and date logic for the board. Kept apart from the UI so the rules
-// (what "this week" means, how sorting works) live in one place.
-import { CATEGORIES, WINGS } from './pins.js'
+// Filtering for the board. Only upcoming events are ever on the board (the
+// database hides past ones), so "When" narrows within the days ahead.
+import { tagOf } from './constants.js'
+import { addDays, monthKey, weekday } from './lib/dates.js'
 
 export const SOURCES = [
   { id: 'all', label: 'All' },
@@ -9,91 +10,46 @@ export const SOURCES = [
 ]
 
 export const WHEN = [
-  { id: 'any', label: 'Any time' },
+  { id: 'any', label: 'Any day' },
   { id: 'today', label: 'Today' },
+  { id: 'tomorrow', label: 'Tomorrow' },
   { id: 'week', label: 'This week' },
   { id: 'weekend', label: 'This weekend' },
   { id: 'month', label: 'This month' },
-  { id: 'upcoming', label: 'Upcoming' },
-  { id: 'past', label: 'Past' },
 ]
 
-export const SORTS = [
-  { id: 'newest', label: 'Newest first' },
-  { id: 'oldest', label: 'Oldest first' },
-  { id: 'soonest', label: 'Soonest upcoming' },
-]
+export const DEFAULT_FILTERS = { source: 'all', wing: 'all', category: 'all', when: 'any', month: '', area: '' }
 
-export const DEFAULT_FILTERS = { source: 'all', wing: 'all', category: 'all', when: 'any', month: '', sort: 'newest' }
-
-const wingLabel = Object.fromEntries(WINGS.map((w) => [w.id, w.label]))
-const categoryLabel = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.label]))
-
-export const dayOf = (iso) => new Date(iso + 'T00:00:00')
-const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
-export const startOfToday = () => {
-  const n = new Date()
-  return new Date(n.getFullYear(), n.getMonth(), n.getDate())
-}
-
-// The [start, end) range a "when" choice covers. Weeks run Monday to Sunday.
+// Inclusive [from, to] date strings for a "when" choice. Weeks end on Sunday.
 function rangeFor(when, today) {
-  const monday = addDays(today, -((today.getDay() + 6) % 7))
+  const sunday = addDays(today, 6 - weekday(today))
   switch (when) {
-    case 'today': return [today, addDays(today, 1)]
-    case 'week': return [monday, addDays(monday, 7)]
-    case 'weekend': return [addDays(monday, 5), addDays(monday, 7)]
-    case 'month': return [new Date(today.getFullYear(), today.getMonth(), 1), new Date(today.getFullYear(), today.getMonth() + 1, 1)]
-    case 'upcoming': return [today, null]
-    case 'past': return [null, today]
-    default: return [null, null]
+    case 'today': return [today, today]
+    case 'tomorrow': { const t = addDays(today, 1); return [t, t] }
+    case 'week': return [today, sunday]
+    case 'weekend': return [weekday(today) === 6 ? today : addDays(sunday, -1), sunday]
+    case 'month': return [today, monthKey(today) + '-31']
+    default: return [today, '9999-12-31']
   }
 }
 
-export const monthKey = (iso) => iso.slice(0, 7)
-export const monthLabel = (key) =>
-  dayOf(key + '-01').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })
-
-// "TCQ · Quizzes" or "Talks · Some Org"
-export function tagOf(pin) {
-  if (pin.source === 'tcq') return `TCQ · ${wingLabel[pin.wing] ?? 'Event'}`
-  const kind = categoryLabel[pin.category] ?? 'Event'
-  return pin.org ? `${kind} · ${pin.org}` : kind
-}
-
-export function matches(pin, f, query, today) {
-  if (f.source !== 'all' && pin.source !== f.source) return false
-  if (f.source === 'tcq' && f.wing !== 'all' && pin.wing !== f.wing) return false
-  if (f.source === 'other' && f.category !== 'all' && pin.category !== f.category) return false
-  if (f.month && monthKey(pin.date) !== f.month) return false
+export function matches(ev, f, query, today) {
+  if (f.source === 'tcq' && !ev.isTcq) return false
+  if (f.source === 'other' && ev.isTcq) return false
+  if (f.source === 'tcq' && f.wing !== 'all' && ev.wing !== f.wing) return false
+  if (f.source === 'other' && f.category !== 'all' && ev.category !== f.category) return false
+  if (f.month && monthKey(ev.date) !== f.month) return false
+  if (f.area && ev.area !== f.area) return false
   const [from, to] = rangeFor(f.when, today)
-  const d = dayOf(pin.date)
-  if (from && d < from) return false
-  if (to && d >= to) return false
+  if (ev.date < from || ev.date > to) return false
   if (query) {
-    const hay = `${pin.title} ${pin.text ?? ''} ${pin.venue ?? ''} ${pin.org ?? ''} ${tagOf(pin)}`.toLowerCase()
+    const hay = `${ev.title} ${ev.description} ${ev.venue} ${ev.area} ${ev.orgName} ${tagOf(ev)}`.toLowerCase()
     if (!hay.includes(query)) return false
   }
   return true
 }
 
-export function sortPins(pins, sort, today) {
-  const t = (p) => dayOf(p.date).getTime()
-  const list = [...pins]
-  if (sort === 'oldest') return list.sort((a, b) => t(a) - t(b))
-  if (sort === 'soonest') {
-    // Upcoming events nearest-first, then past events most-recent-first.
-    const now = today.getTime()
-    return list.sort((a, b) => {
-      const af = t(a) >= now, bf = t(b) >= now
-      if (af !== bf) return af ? -1 : 1
-      return af ? t(a) - t(b) : t(b) - t(a)
-    })
-  }
-  return list.sort((a, b) => t(b) - t(a))
-}
-
-// How many filters differ from the defaults, for the badge on the Filters button.
+// How many choices differ from the defaults, for the badge on the Filters button.
 export const activeCount = (f) =>
-  (f.source === 'tcq' && f.wing !== 'all') + (f.source === 'other' && f.category !== 'all') +
-  (f.when !== 'any') + (f.month !== '') + (f.sort !== 'newest')
+  (f.source !== 'all') + (f.source === 'tcq' && f.wing !== 'all') + (f.source === 'other' && f.category !== 'all') +
+  (f.when !== 'any') + (f.month !== '') + (f.area !== '')
