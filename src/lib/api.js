@@ -39,7 +39,6 @@ export function friendly(error) {
   const msg = error?.message ?? String(error)
   if (/invalid login credentials/i.test(msg)) return 'That email and password do not match.'
   if (/email not confirmed/i.test(msg)) return 'Please confirm your email first: open the link we sent to your inbox.'
-  if (/rate limit|security purposes|too many/i.test(msg)) return 'Too many attempts. Please wait a minute and try again.'
   if (/row-level security|violates row/i.test(msg)) return 'That was not allowed. Check that your account is approved and the event date is today or later.'
   if (/only an admin/i.test(msg)) return 'Only an admin can change that.'
   if (/password should be|weak password/i.test(msg)) return 'Please choose a stronger password (at least 8 characters).'
