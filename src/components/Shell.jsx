@@ -7,7 +7,7 @@ import { canPost, isAdmin, useAuth } from '../lib/auth-context.js'
 import { Link } from '../lib/router.jsx'
 import { navigate, usePath } from '../lib/nav.js'
 import { useOverlay } from '../lib/use-overlay.js'
-import { Brand, Cats, Title } from './Decor.jsx'
+import { Brand, Cats, CornerLinks, Title } from './Decor.jsx'
 
 export function Shell({ title, wide = false, children }) {
   const { profile } = useAuth()
@@ -41,6 +41,7 @@ export function Shell({ title, wide = false, children }) {
           </nav>
         </header>
         <main className={`shell-main${wide ? ' shell-main--wide' : ''}`}>{children}</main>
+        <CornerLinks />
         <Cats />
       </div>
     </div>
@@ -59,7 +60,7 @@ export function Paper({ heading, intro, children, className = '' }) {
   )
 }
 
-// Pages for approved organisers (or admins only, with `admin`).
+// Pages for approved contributors (or admins only, with `admin`).
 export function RequireOrganiser({ admin = false, children }) {
   const { loading, session, profile } = useAuth()
   const path = usePath()
@@ -74,7 +75,7 @@ export function RequireOrganiser({ admin = false, children }) {
     return (
       <Shell title="Not allowed">
         <Paper heading={admin ? 'Admins only' : 'Not approved yet'}
-          intro={admin ? 'This page is for the pinboard admin.' : 'Your organiser account is not approved, so you cannot post yet.'}>
+          intro={admin ? 'This page is for the pinboard admin.' : 'Your contributor account is not approved, so you cannot post yet.'}>
           <div className="form-actions">
             <Link to="/" className="outline-btn">Back to the board</Link>
             <button className="outline-btn" onClick={async () => { await api.signOut(); navigate('/login') }}>Log in as someone else</button>
@@ -87,8 +88,8 @@ export function RequireOrganiser({ admin = false, children }) {
 }
 
 // A small modal for confirming actions (delete, take down). It is drawn at the
-// end of <body>: inside a sheet of paper, the paper's shadow filter would make
-// it centre on the whole sheet instead of the screen.
+// end of <body>: inside a sheet of paper or a tilted card, it could be layered
+// under, or centred on, that piece instead of the screen.
 export function Dialog({ title, children, confirmLabel, danger = false, busy = false, onConfirm, onCancel }) {
   const ref = useRef(null)
   const cancel = () => { if (!busy) onCancel() }

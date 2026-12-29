@@ -1,6 +1,6 @@
-// Add or edit an event: poster, details, booking link.
+// Add or edit an event. Kept short on purpose: the poster carries the rest.
 import { useEffect, useRef, useState } from 'react'
-import { AREAS, CATEGORIES, WINGS, wingLabel } from '../constants.js'
+import { AREAS, POSTED_AS } from '../constants.js'
 import { api, friendly } from '../lib/api.js'
 import { isAdmin } from '../lib/auth-context.js'
 import { formatShort, todayIst } from '../lib/dates.js'
@@ -13,23 +13,19 @@ export default function EventForm({ id }) {
   return <RequireOrganiser>{(profile) => <EventFormPage id={id} profile={profile} />}</RequireOrganiser>
 }
 
-const EMPTY = { title: '', date: '', time: '', area: '', venue: '', category: '', wing: '', bookingUrl: '', description: '' }
+const EMPTY = { title: '', date: '', area: '', bookingUrl: '', postedAs: '' }
 
-function validate(f, needsWing, hasPoster, today, isNew) {
+function validate(f, hasPoster, today, isNew) {
   const e = {}
   const title = f.title.trim()
   if (!hasPoster) e.poster = 'Add a poster for your event.'
   if (title.length < 2 || title.length > 100) e.title = 'Title must be 2 to 100 characters.'
   if (!f.date) e.date = 'Pick the date of the event.'
   else if (f.date < today) e.date = 'The date must be today or later.'
-  if (f.time.length > 30) e.time = 'Keep the time short, like “7:30 PM”.'
   if (!f.area) e.area = 'Choose an area.'
-  if (f.venue.length > 120) e.venue = 'Keep the venue under 120 characters.'
-  if (!f.category) e.category = 'Choose a category.'
-  if (needsWing && !f.wing) e.wing = 'Choose the TCQ wing.'
   if (f.bookingUrl.trim() && !/^https:\/\/\S+\.\S+$/.test(f.bookingUrl.trim())) e.bookingUrl = 'Use a full link starting with https://'
-  if (f.description.length > 300) e.description = 'Keep it under 300 characters.'
-  if (isNew && !f.rules) e.rules = 'Please confirm the event follows the posting rules.'
+  if (isNew && !f.postedAs) e.postedAs = 'Tell us who you are.'
+  if (isNew && !f.rules) e.rules = 'Please confirm the event follows what can be posted.'
   return e
 }
 
@@ -59,7 +55,6 @@ function EventFormPage({ id, profile }) {
   // Free the preview's memory when it's replaced or the page closes.
   useEffect(() => () => { if (poster) URL.revokeObjectURL(poster.url) }, [poster])
 
-  const needsWing = isNew ? profile.isTcq : event?.isTcq
   const set = (k) => (e) => {
     setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
     setErrors((x) => ({ ...x, [k]: undefined }))
@@ -82,7 +77,7 @@ function EventFormPage({ id, profile }) {
 
   const submit = async (e) => {
     e.preventDefault()
-    const errs = validate(form, needsWing, Boolean(poster || event), today, isNew)
+    const errs = validate(form, Boolean(poster || event), today, isNew)
     setErrors(errs)
     setError('')
     if (Object.keys(errs).length) {
@@ -138,7 +133,7 @@ function EventFormPage({ id, profile }) {
             <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={choose} />
             <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={choose} />
           </div>
-          {errors.poster ? <span className="field-error">{errors.poster}</span> : <span className="field-hint">JPG, PNG or WebP. Portrait posters look best. We resize it for you.</span>}
+          {errors.poster ? <span className="field-error">{errors.poster}</span> : <span className="field-hint">JPG, PNG or WebP. Make sure the time and venue are on it. Upright 4:5 (1080 × 1350) looks best.</span>}
         </Paper>
 
         <Paper className="ef-details">
@@ -157,14 +152,6 @@ function EventFormPage({ id, profile }) {
                   : <span className="field-hint">{form.date ? `Stays up until the end of ${formatShort(form.date)}.` : 'It stays up until the end of this day.'}</span>}
               </label>
               <label className="field">
-                <span className="field-label">Time</span>
-                <input className="field-input" value={form.time} onChange={set('time')} placeholder="e.g. 7:30 PM" maxLength={30} aria-invalid={errors.time ? true : undefined} />
-                {errors.time && <span className="field-error">{errors.time}</span>}
-              </label>
-            </div>
-
-            <div className="field-row">
-              <label className="field">
                 <span className="field-label">Area *</span>
                 <select className="field-input" value={form.area} onChange={set('area')} aria-invalid={errors.area ? true : undefined}>
                   <option value="">Choose an area</option>
@@ -172,51 +159,30 @@ function EventFormPage({ id, profile }) {
                 </select>
                 {errors.area && <span className="field-error">{errors.area}</span>}
               </label>
-              <label className="field">
-                <span className="field-label">Venue</span>
-                <input className="field-input" value={form.venue} onChange={set('venue')} placeholder="e.g. 2Olives, Whites Road" maxLength={120} />
-                {errors.venue && <span className="field-error">{errors.venue}</span>}
-              </label>
-            </div>
-
-            <div className="field-row">
-              <label className="field">
-                <span className="field-label">Category *</span>
-                <select className="field-input" value={form.category} onChange={set('category')} aria-invalid={errors.category ? true : undefined}>
-                  <option value="">Choose a category</option>
-                  {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-                </select>
-                {errors.category && <span className="field-error">{errors.category}</span>}
-              </label>
-              {needsWing && (
-                <label className="field">
-                  <span className="field-label">TCQ wing *</span>
-                  <select className="field-input" value={form.wing} onChange={set('wing')} aria-invalid={errors.wing ? true : undefined}>
-                    <option value="">Choose a wing</option>
-                    {WINGS.map((w) => <option key={w.id} value={w.id}>{wingLabel[w.id]}</option>)}
-                  </select>
-                  {errors.wing && <span className="field-error">{errors.wing}</span>}
-                </label>
-              )}
             </div>
 
             <label className="field">
               <span className="field-label">Booking link</span>
               <input className="field-input" type="url" inputMode="url" value={form.bookingUrl} onChange={set('bookingUrl')} placeholder="https://" aria-invalid={errors.bookingUrl ? true : undefined} />
-              {errors.bookingUrl ? <span className="field-error">{errors.bookingUrl}</span> : <span className="field-hint">Where people book or register. Leave empty if it&rsquo;s walk-in.</span>}
+              {errors.bookingUrl ? <span className="field-error">{errors.bookingUrl}</span> : <span className="field-hint">Leave empty if it&rsquo;s walk-in.</span>}
             </label>
 
-            <label className="field">
-              <span className="field-label">About the event</span>
-              <textarea className="field-input" rows={3} value={form.description} onChange={set('description')} maxLength={300} placeholder="A line or two: what it is, who it's for." />
-              <span className={errors.description ? 'field-error' : 'field-hint'}>{errors.description ?? `${300 - form.description.length} characters left`}</span>
-            </label>
+            <fieldset className="radio-list">
+              <legend className="field-label">Who are you?{isNew && ' *'}</legend>
+              {POSTED_AS.map((o) => (
+                <label key={o.id} className="check">
+                  <input type="radio" name="postedAs" value={o.id} checked={form.postedAs === o.id} onChange={set('postedAs')} />
+                  <span>{o.label}</span>
+                </label>
+              ))}
+              {errors.postedAs && <span className="field-error">{errors.postedAs}</span>}
+            </fieldset>
 
             {isNew && (
               <>
                 <label className="check">
                   <input type="checkbox" checked={form.rules} onChange={set('rules')} />
-                  <span>This event is in or around Chennai and follows the <a href="/rules" target="_blank" rel="noopener">posting rules</a>.</span>
+                  <span>This event is in or around Chennai and follows <a href="/rules" target="_blank" rel="noopener">what can be posted</a>.</span>
                 </label>
                 {errors.rules && <span className="field-error">{errors.rules}</span>}
               </>

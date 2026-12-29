@@ -1,6 +1,6 @@
-// The admin's dashboard: every poster, and every organiser account.
+// The admin's dashboard: every poster, and every contributor account.
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { TAKEDOWN_REASONS, categoryLabel, wingLabel } from '../constants.js'
+import { POSTED_AS, TAKEDOWN_REASONS } from '../constants.js'
 import { api, friendly } from '../lib/api.js'
 import { formatDay, formatStamp, todayIst } from '../lib/dates.js'
 import { Link } from '../lib/router.jsx'
@@ -10,6 +10,8 @@ import { statusOf } from '../lib/status.js'
 export default function Admin({ tab }) {
   return <RequireOrganiser admin>{(profile) => <AdminPage tab={tab} profile={profile} />}</RequireOrganiser>
 }
+
+const postedAs = Object.fromEntries(POSTED_AS.map((o) => [o.id, o.label]))
 
 const hostOf = (url) => {
   try { return new URL(url).hostname.replace(/^www\./, '') } catch { return url }
@@ -32,6 +34,7 @@ function downloadCsv(name, header, rows) {
 function AdminPage({ tab, profile }) {
   const [events, setEvents] = useState(null)
   const [organisers, setOrganisers] = useState(null)
+  const [top, setTop] = useState(null)
   const [error, setError] = useState('')
   const [flash, setFlash] = useState(() => {
     const msg = sessionStorage.getItem('flash')
@@ -44,6 +47,7 @@ function AdminPage({ tab, profile }) {
     (e) => setError(friendly(e)),
   ), [])
   useEffect(() => { load() }, [load])
+  useEffect(() => { api.topContributor().then(setTop, () => {}) }, [events])
 
   // Run an admin action, then reload so the lists show the database's truth.
   const act = useCallback(async (fn, message) => {
@@ -62,14 +66,14 @@ function AdminPage({ tab, profile }) {
   const pending = organisers?.filter((o) => o.status === 'pending').length ?? 0
 
   return (
-    <Shell title={tab === 'organisers' ? 'Admin · Organisers' : 'Admin · Posters'} wide>
+    <Shell title={tab === 'organisers' ? 'Admin · Contributors' : 'Admin · Posters'} wide>
       <Paper className="admin" heading="Admin">
         <nav className="tabs" aria-label="Admin sections">
           <Link to="/admin" className={`tab${tab === 'posters' ? ' is-active' : ''}`}>
             Posters <span className="tab-count">{events?.length ?? '…'}</span>
           </Link>
           <Link to="/admin/organisers" className={`tab${tab === 'organisers' ? ' is-active' : ''}`}>
-            Organisers {pending > 0 ? <span className="tab-count tab-count--alert">{pending} pending</span> : <span className="tab-count">{organisers?.length ?? '…'}</span>}
+            Contributors {pending > 0 ? <span className="tab-count tab-count--alert">{pending} pending</span> : <span className="tab-count">{organisers?.length ?? '…'}</span>}
           </Link>
           <Link to="/organiser/new" className="mini-btn tabs-add">+ Add an event</Link>
         </nav>
@@ -78,7 +82,7 @@ function AdminPage({ tab, profile }) {
         {events === null || organisers === null ? (
           !error && <p className="shell-wait">Loading…</p>
         ) : tab === 'organisers' ? (
-          <OrganisersTab organisers={organisers} events={events} me={profile} act={act} />
+          <OrganisersTab organisers={organisers} events={events} me={profile} topId={top?.id} act={act} />
         ) : (
           <PostersTab events={events} organisers={organisers} act={act} />
         )}
@@ -110,22 +114,22 @@ function PostersTab({ events, organisers, act }) {
     const list = events.filter((ev) => {
       const st = statusOf(ev, today).id
       if (status === 'today' ? !(st === 'live' && ev.date === today) : status !== 'all' && st !== status) return false
-      return !q || `${ev.title} ${ev.orgName} ${ev.area} ${ev.venue} ${emailOf[ev.organiserId] ?? ''}`.toLowerCase().includes(q)
+      return !q || `${ev.title} ${ev.orgName} ${ev.area} ${emailOf[ev.organiserId] ?? ''}`.toLowerCase().includes(q)
     })
     const key = { soonest: (a, b) => a.date.localeCompare(b.date), latest: (a, b) => b.date.localeCompare(a.date), posted: (a, b) => b.createdAt.localeCompare(a.createdAt), views: (a, b) => b.views - a.views }[sort]
     return list.sort(key)
   }, [events, query, status, sort, today, emailOf])
 
   const exportCsv = () => downloadCsv('pinboard-posters',
-    ['Title', 'Event date', 'Time', 'Area', 'Venue', 'Category', 'Wing', 'Organiser', 'Organiser email', 'Status', 'Takedown reason', 'Booking link', 'Views', 'Booking clicks', 'Posted'],
-    shown.map((ev) => [ev.title, ev.date, ev.time, ev.area, ev.venue, categoryLabel[ev.category], wingLabel[ev.wing] ?? '', ev.orgName, emailOf[ev.organiserId] ?? '', statusOf(ev, today).label, ev.takedownReason, ev.bookingUrl, ev.views, ev.clicks, formatStamp(ev.createdAt)]))
+    ['Title', 'Event date', 'Area', 'Contributor', 'Contributor email', 'Who they are', 'Status', 'Takedown reason', 'Booking link', 'Views', 'Booking clicks', 'Posted'],
+    shown.map((ev) => [ev.title, ev.date, ev.area, ev.orgName, emailOf[ev.organiserId] ?? '', postedAs[ev.postedAs] ?? '', statusOf(ev, today).label, ev.takedownReason, ev.bookingUrl, ev.views, ev.clicks, formatStamp(ev.createdAt)]))
 
   return (
     <>
       <div className="admin-tools">
         <label className="field admin-search">
           <span className="field-label">Search</span>
-          <input className="field-input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Title, organiser, area, email" />
+          <input className="field-input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Title, contributor, area, email" />
         </label>
         <label className="field">
           <span className="field-label">Show</span>
@@ -153,15 +157,15 @@ function PostersTab({ events, organisers, act }) {
             return (
               <li key={ev.id} className="ev-row">
                 <a href={ev.poster.src} target="_blank" rel="noopener noreferrer" title="Open the full poster">
-                  <img className="ev-thumb" src={ev.poster.src} alt="" width={ev.poster.w} height={ev.poster.h} loading="lazy" />
+                  <img className="ev-thumb" src={ev.poster.thumb} alt="" width={ev.poster.w} height={ev.poster.h} loading="lazy" />
                 </a>
                 <div className="ev-info">
                   <div className="ev-title-line">
                     <span className="ev-title">{ev.title}</span>
                     <span className={`chip chip--${st.id}`}>{st.label}</span>
-                    {ev.isTcq && <span className="chip chip--tcq">TCQ{ev.wing && ` · ${wingLabel[ev.wing]}`}</span>}
+                    {ev.isTcq && <span className="chip chip--tcq">TCQ</span>}
                   </div>
-                  <span className="ev-meta">{formatDay(ev.date)}{ev.time && ` · ${ev.time}`} · {ev.venue ? `${ev.venue}, ` : ''}{ev.area} · {categoryLabel[ev.category]}</span>
+                  <span className="ev-meta">{formatDay(ev.date)} · {ev.area}{ev.postedAs && ` · “${postedAs[ev.postedAs]}”`}</span>
                   <span className="ev-meta">{ev.orgName} · {emailOf[ev.organiserId] ?? 'unknown email'} · posted {formatStamp(ev.createdAt)}</span>
                   {st.id === 'down' && ev.takedownReason && <span className="ev-reason">Reason: {ev.takedownReason}</span>}
                   <span className="ev-stats">
@@ -213,7 +217,7 @@ function TakeDownDialog({ ev, act, onClose }) {
   }
   return (
     <Dialog title="Take this poster down?" confirmLabel="Take down" danger busy={busy} onConfirm={run} onCancel={onClose}>
-      <p>“{ev.title}” leaves the board. The organiser sees it as taken down, with your reason. You can restore it later.</p>
+      <p>“{ev.title}” leaves the board. The contributor sees it as taken down, with your reason. You can restore it later.</p>
       <fieldset className="radio-list">
         <legend className="field-label">Reason</legend>
         {[...TAKEDOWN_REASONS, 'other'].map((r) => (
@@ -224,7 +228,7 @@ function TakeDownDialog({ ev, act, onClose }) {
         ))}
       </fieldset>
       {reason === 'other' && (
-        <input className="field-input" value={other} onChange={(e) => setOther(e.target.value)} placeholder="Tell the organiser why" maxLength={200} autoFocus />
+        <input className="field-input" value={other} onChange={(e) => setOther(e.target.value)} placeholder="Tell the contributor why" maxLength={200} autoFocus />
       )}
     </Dialog>
   )
@@ -240,11 +244,11 @@ function ConfirmAction({ title, label, run, onClose, children }) {
   )
 }
 
-// ── Organisers ───────────────────────────────────────────────────────────────
+// ── Contributors ──────────────────────────────────────────────────────────────────
 const ORG_FILTERS = ['all', 'pending', 'approved', 'suspended', 'rejected']
 const ORG_LABEL = { pending: 'Pending', approved: 'Approved', suspended: 'Suspended', rejected: 'Rejected' }
 
-function OrganisersTab({ organisers, events, me, act }) {
+function OrganisersTab({ organisers, events, me, topId, act }) {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState(() => (organisers.some((o) => o.status === 'pending') ? 'pending' : 'all'))
   const [confirming, setConfirming] = useState(null)   // { org, next }
@@ -258,12 +262,12 @@ function OrganisersTab({ organisers, events, me, act }) {
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return organisers.filter((o) => (status === 'all' || o.status === status) && (!q || `${o.orgName} ${o.email}`.toLowerCase().includes(q)))
+    return organisers.filter((o) => (status === 'all' || o.status === status) && (!q || `${o.orgName} ${o.email} ${o.phone}`.toLowerCase().includes(q)))
   }, [organisers, query, status])
 
-  const exportCsv = () => downloadCsv('pinboard-organisers',
-    ['Organisation', 'Email', 'Status', 'Role', 'TCQ account', 'Events', 'Signed up', 'Reviewed', 'Accepted rules'],
-    shown.map((o) => [o.orgName, o.email, ORG_LABEL[o.status], o.role, o.isTcq ? 'yes' : 'no', counts[o.id] ?? 0, formatStamp(o.createdAt), formatStamp(o.reviewedAt), formatStamp(o.acceptedRulesAt)]))
+  const exportCsv = () => downloadCsv('pinboard-contributors',
+    ['Name', 'Email', 'Phone', 'Status', 'Role', 'TCQ account', 'Events', 'Signed up', 'Reviewed', 'Accepted rules'],
+    shown.map((o) => [o.orgName, o.email, o.phone, ORG_LABEL[o.status], o.role, o.isTcq ? 'yes' : 'no', counts[o.id] ?? 0, formatStamp(o.createdAt), formatStamp(o.reviewedAt), formatStamp(o.acceptedRulesAt)]))
 
   const sendReset = async (o) => {
     if (await act(() => api.sendReset(o.email), `Sent a password reset link to ${o.email}.`)) setSent((s) => ({ ...s, [o.id]: true }))
@@ -277,19 +281,19 @@ function OrganisersTab({ organisers, events, me, act }) {
       <div className="admin-tools">
         <label className="field admin-search">
           <span className="field-label">Search</span>
-          <input className="field-input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Organisation or email" />
+          <input className="field-input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, email or phone" />
         </label>
         <label className="field">
           <span className="field-label">Status</span>
           <select className="field-input" value={status} onChange={(e) => setStatus(e.target.value)}>
-            {ORG_FILTERS.map((s) => <option key={s} value={s}>{s === 'all' ? 'All organisers' : ORG_LABEL[s]}</option>)}
+            {ORG_FILTERS.map((s) => <option key={s} value={s}>{s === 'all' ? 'All contributors' : ORG_LABEL[s]}</option>)}
           </select>
         </label>
         <button className="mini-btn admin-export" onClick={exportCsv} disabled={!shown.length}>Export CSV</button>
       </div>
-      <p className="admin-count">{shown.length} of {organisers.length} organisers</p>
+      <p className="admin-count">{shown.length} of {organisers.length} contributors</p>
 
-      {shown.length === 0 ? <p className="dash-empty">No organisers match.</p> : (
+      {shown.length === 0 ? <p className="dash-empty">No contributors match.</p> : (
         <ul className="org-list">
           {shown.map((o) => {
             const self = o.id === me.id
@@ -300,9 +304,10 @@ function OrganisersTab({ organisers, events, me, act }) {
                     <span className="ev-title">{o.orgName}</span>
                     <span className={`chip chip--org-${o.status}`}>{ORG_LABEL[o.status]}</span>
                     {o.role === 'admin' && <span className="chip chip--tcq">Admin</span>}
+                    {o.id === topId && <span className="chip chip--top">★ Top contributor</span>}
                     {o.isTcq && <span className="chip chip--tcq">TCQ</span>}
                   </div>
-                  <span className="ev-meta">{o.email} · {counts[o.id] ?? 0} {(counts[o.id] ?? 0) === 1 ? 'event' : 'events'}</span>
+                  <span className="ev-meta">{o.email} · {o.phone ? <a href={`tel:${o.phone}`}>{o.phone}</a> : 'no phone'} · {counts[o.id] ?? 0} {(counts[o.id] ?? 0) === 1 ? 'event' : 'events'}</span>
                   <span className="ev-meta">
                     Signed up {formatStamp(o.createdAt)}{o.reviewedAt && ` · reviewed ${formatStamp(o.reviewedAt)}`}
                     {o.acceptedRulesAt ? ' · accepted the rules' : ' · rules not accepted'}
@@ -322,7 +327,7 @@ function OrganisersTab({ organisers, events, me, act }) {
                     <button className="mini-btn mini-btn--solid" onClick={() => change(o, 'approved')}>{o.status === 'suspended' ? 'Reactivate' : 'Approve'}</button>
                   )}
                   {!self && (
-                    <label className="check check--inline" title="TCQ's own accounts post TCQ events, with a wing">
+                    <label className="check check--inline" title="Events from TCQ's own accounts count as TCQ events">
                       <input type="checkbox" checked={o.isTcq} onChange={(e) => act(() => api.setOrganiserTcq(o.id, e.target.checked), `${o.orgName} is ${e.target.checked ? 'now' : 'no longer'} a TCQ account.`)} />
                       <span>TCQ account</span>
                     </label>

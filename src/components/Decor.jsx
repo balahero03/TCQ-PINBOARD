@@ -53,10 +53,21 @@ export function Cats() {
           <path className="cats-reveal" d={CAT_PATH} pathLength="1" stroke="#fff" strokeWidth="14" strokeLinecap="round" />
         </mask>
         <path d={CAT_PATH} fill="var(--cream-light)" fillRule="evenodd" mask="url(#cats-draw)" />
-        <path className="cats-ground" d="M -3000 1078 L 36 1078" pathLength="1" />
-        <path className="cats-ground" d="M 1009 1054 L 4000 1054" pathLength="1" />
+        <path className="cats-ground" d="M 36 1078 L -10000 1078" pathLength="1" />
+        <path className="cats-ground" d="M 1009 1054 L 10000 1054" pathLength="1" />
       </svg>
     </div>
+  )
+}
+
+// Handwritten-looking links in the bottom-left corner, across from the cats.
+export function CornerLinks() {
+  return (
+    <nav className="corner" aria-label="About the Pinboard">
+      <a href="https://tcqindia.com" target="_blank" rel="noopener">Who are we?</a>
+      <Link to="/rules">What can be posted</Link>
+      <Link to="/faq">FAQs</Link>
+    </nav>
   )
 }
 
@@ -88,17 +99,4 @@ export function Attachment({ kind, colour = 'orange' }) {
     default:
       return <span className={`att-pin att-pin--${colour} att-pin--top`} />
   }
-}
-
-export function Footer() {
-  return (
-    <footer className="pb-footer">
-      <span>The Curiosity Quotient · Chennai</span>
-      <nav className="pb-footer-links" aria-label="Footer">
-        <Link to="/login">Organiser login</Link>
-        <Link to="/rules">Posting rules</Link>
-        <a href="https://tcqindia.com">tcqindia.com</a>
-      </nav>
-    </footer>
-  )
 }

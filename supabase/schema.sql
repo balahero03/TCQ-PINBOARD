@@ -1,11 +1,12 @@
 -- ─────────────────────────────────────────────────────────────────────────────
 -- TCQ Pinboard database. Run this once in the Supabase SQL editor
 -- (Dashboard → SQL Editor → New query → paste → Run). It is safe to run again.
+-- For a database made before phone numbers were added, run upgrade-2026-12.sql first.
 --
 -- Who can do what:
 --   anyone       sees live events dated today (India time) or later, from
 --                organisers in good standing (suspending one hides their events)
---   organisers   sign up (status 'pending'); once an admin approves them they
+--   organisers   (called "contributors" on the site) sign up (status 'pending'); once an admin approves them they
 --                can post events, edit or delete their own, and see their stats
 --   admins       see and manage every event and every organiser
 -- Everything is enforced here with row-level security, not just in the app.
@@ -17,6 +18,7 @@ create table if not exists public.organisers (
   id               uuid primary key references auth.users (id) on delete cascade,
   org_name         text not null check (char_length(org_name) between 2 and 80),
   email            text not null,
+  phone            text check (phone is null or phone ~ '^\+[1-9][0-9]{7,14}$'),   -- only the owner and admins can read it
   status           text not null default 'pending'
                    check (status in ('pending', 'approved', 'rejected', 'suspended')),
   role             text not null default 'organiser' check (role in ('organiser', 'admin')),
@@ -33,15 +35,11 @@ create table if not exists public.events (
   is_tcq           boolean not null default false,   -- copied from the organiser when posted
   title            text not null check (char_length(title) between 2 and 100),
   event_date       date not null,
-  event_time       text check (event_time is null or char_length(event_time) <= 30),
   area             text not null check (char_length(area) between 2 and 60),
-  venue            text check (venue is null or char_length(venue) <= 120),
-  category         text not null
-                   check (category in ('quiz', 'talk', 'workshop', 'music', 'arts', 'screening', 'social', 'other')),
-  wing             text check (wing is null or wing in ('quizzes', 'circles', 'collabs', 'writes', 'teaches')),
   booking_url      text check (booking_url is null or booking_url ~ '^https://[^\s]+$'),
-  description      text check (description is null or char_length(description) <= 300),
+  posted_as        text check (posted_as in ('organiser', 'company', 'friend', 'shoutout')),   -- "Who are you?"; null on older events
   poster_path      text not null,
+  thumb_path       text,                             -- small copy for the board; null = use the poster
   poster_w         int not null check (poster_w > 0),
   poster_h         int not null check (poster_h > 0),
   status           text not null default 'live' check (status in ('live', 'taken_down')),
@@ -83,11 +81,13 @@ $$;
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  insert into organisers (id, org_name, email, accepted_rules_at)
+  insert into organisers (id, org_name, email, phone, accepted_rules_at)
   values (
     new.id,
     coalesce(nullif(trim(new.raw_user_meta_data ->> 'org_name'), ''), split_part(new.email, '@', 1)),
     new.email,
+    -- An odd number is left out rather than blocking the sign-up.
+    substring(new.raw_user_meta_data ->> 'phone' from '^\+[1-9][0-9]{7,14}$'),
     case when new.raw_user_meta_data ->> 'accepted_rules' = 'true' then now() end
   );
   return new;
@@ -147,10 +147,6 @@ begin
   if tg_op = 'INSERT' then
     new.org_name := org.org_name;
     new.is_tcq := org.is_tcq;
-  end if;
-  -- Wings belong to TCQ events; categories still apply to every event.
-  if not new.is_tcq then
-    new.wing := null;
   end if;
   if new.status = 'live' then
     new.takedown_reason := null;
@@ -226,6 +222,21 @@ language sql security definer set search_path = public as $$
 $$;
 
 grant execute on function public.record_view(uuid), public.record_click(uuid) to anon, authenticated;
+
+-- The contributor with the most events on the board so far (at least two), for
+-- the star. TCQ and admins don't count, nor do events that were taken down.
+create or replace function public.top_contributor() returns table (id uuid, name text, pins bigint)
+language sql stable security definer set search_path = public as $$
+  select o.id, o.org_name, count(*)
+  from organisers o join events e on e.organiser_id = o.id
+  where o.status = 'approved' and o.role <> 'admin' and not o.is_tcq and e.status = 'live'
+  group by o.id
+  having count(*) >= 2
+  order by count(*) desc, o.created_at
+  limit 1
+$$;
+
+grant execute on function public.top_contributor() to anon, authenticated;
 
 -- ── Poster images: a public bucket; organisers write only to their own folder ─
 

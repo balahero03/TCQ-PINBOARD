@@ -1,13 +1,13 @@
 // The public board: upcoming events pinned on cork, newest-soonest first.
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { AREAS, CATEGORIES, WINGS, tagOf } from '../constants.js'
+import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { AREAS, tagOf } from '../constants.js'
 import { DEFAULT_FILTERS, SOURCES, WHEN, activeCount, matches } from '../filters.js'
 import { api, friendly, mode } from '../lib/api.js'
 import { canPost, useAuth } from '../lib/auth-context.js'
 import { formatDay, formatShort, monthKey, monthLabel, todayIst } from '../lib/dates.js'
 import { Link } from '../lib/router.jsx'
 import { useOverlay } from '../lib/use-overlay.js'
-import { Attachment, Brand, Cats, Title } from '../components/Decor.jsx'
+import { Attachment, Brand, Cats, CornerLinks, Title } from '../components/Decor.jsx'
 import { lookOf } from '../lib/look.js'
 
 const hostOf = (url) => {
@@ -42,20 +42,28 @@ const closeEvent = () => {
 // Place each card in the currently shortest column so the board reads
 // soonest-first left to right. The last column starts with the welcome note.
 const WELCOME_HEIGHT = 0.85
-const estimate = (ev) => ev.poster.h / ev.poster.w + 0.45
-function distribute(events, count) {
+// Cards show posters between 9:16 and 2:1; anything longer or wider is cropped
+// on the board (the pop-up shows it whole).
+const cardRatio = ({ w, h }) => Math.min(2, Math.max(9 / 16, w / h))
+const estimate = (ev) => 1 / cardRatio(ev.poster) + 0.45
+function distribute(events, count, withWelcome) {
   const cols = Array.from({ length: count }, () => ({ h: 0, items: [] }))
-  cols[count - 1].h = WELCOME_HEIGHT
-  for (const ev of events) {
+  if (withWelcome) cols[count - 1].h = WELCOME_HEIGHT
+  events.forEach((ev, order) => {
     const col = cols.reduce((a, b) => (b.h < a.h ? b : a))
-    col.items.push(ev)
+    col.items.push({ ev, order })
     col.h += estimate(ev)
-  }
+  })
   return cols.map((c) => c.items)
 }
 
+// Cards go up in batches as you scroll, so a long board opens quickly. Adding
+// to the end never moves a card that is already up.
+const BATCH = 24
+
 export default function Board() {
   const [events, setEvents] = useState(null)
+  const [top, setTop] = useState(null)
   const [error, setError] = useState('')
   const [filters, setFilters] = useState(DEFAULT_FILTERS)
   const [query, setQuery] = useState('')
@@ -69,6 +77,7 @@ export default function Board() {
     document.title = 'The Pinboard · The Curiosity Quotient'
     if (mode === 'none') return
     api.listBoard().then(setEvents, (e) => setError(friendly(e)))
+    api.topContributor().then(setTop, () => {})
   }, [])
 
   const all = useMemo(() => events ?? [], [events])
@@ -95,7 +104,21 @@ export default function Board() {
   }, [])
 
   const postTo = canPost(profile) ? '/organiser/new' : '/login?next=/organiser/new'
-  const cols = distribute(visible, columns)
+  const [limit, setLimit] = useState(BATCH)
+  // Today's events get a space of their own above everything else.
+  const todays = useMemo(() => visible.filter((ev) => ev.date === today), [visible, today])
+  const later = useMemo(() => visible.filter((ev) => ev.date !== today), [visible, today])
+  const upNext = useMemo(() => later.slice(0, limit), [later, limit])
+  const more = later.length > limit
+  const sentinel = useRef(null)
+  useEffect(() => {
+    if (!more) return
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) setLimit((n) => n + BATCH) }, { rootMargin: '1500px' })
+    io.observe(sentinel.current)
+    return () => io.disconnect()
+  }, [more, limit])
+
+  const welcome = useMemo(() => <Welcome postTo={postTo} top={top} />, [postTo, top])
   const loading = events === null && !error && mode !== 'none'
 
   return (
@@ -111,13 +134,16 @@ export default function Board() {
         </header>
         <h1 className="sr-only">The Pinboard: upcoming events in Chennai</h1>
 
-        <main className="pb-board" style={{ '--cols': columns }} aria-busy={loading}>
-          {cols.map((col, i) => (
-            <div className="pb-col" key={i}>
-              {i === columns - 1 && <Welcome />}
-              {col.map((ev) => <EventCard key={ev.id} ev={ev} today={today} />)}
-            </div>
-          ))}
+        <main className="pb-board" aria-busy={loading}>
+          {columns === 1 && welcome}
+          {todays.length > 0 && (
+            <section className="pb-today" aria-labelledby="today-heading">
+              <h2 className="pb-label" id="today-heading">Happening today</h2>
+              <Columns events={todays} count={columns} welcome={columns > 1 ? welcome : null} topId={top?.id} />
+            </section>
+          )}
+          {todays.length > 0 && later.length > 0 && <h2 className="pb-label pb-label--plain">Coming up</h2>}
+          <Columns messy events={upNext} count={columns} welcome={columns > 1 && todays.length === 0 ? welcome : null} topId={top?.id} />
           {loading && <p className="pb-empty pb-empty--quiet">Pinning up the board…</p>}
           {(error || mode === 'none') && (
             <div className="pb-empty">
@@ -137,8 +163,10 @@ export default function Board() {
               </div>
             )
           )}
+          {more && <div ref={sentinel} className="pb-more" aria-hidden="true" />}
         </main>
 
+        <CornerLinks />
         <Cats />
       </div>
 
@@ -157,6 +185,7 @@ export default function Board() {
       {open && (
         <EventModal
           ev={open}
+          isTop={open.organiserId === top?.id}
           onClose={closeEvent}
           onPrev={index > 0 ? () => openEvent(list[index - 1].id) : null}
           onNext={index < list.length - 1 ? () => openEvent(list[index + 1].id) : null}
@@ -166,40 +195,65 @@ export default function Board() {
   )
 }
 
-function Welcome() {
+// Cards in columns. `messy` lets them overlap like a real pinboard, each new
+// card stuck over the one before; today's are laid out clear of each other.
+function Columns({ events, count, welcome, messy = false, topId }) {
+  const cols = useMemo(() => distribute(events, count, Boolean(welcome)), [events, count, welcome])
+  return (
+    <div className={`pb-cols${messy ? ' pb-cols--messy' : ''}`} style={{ '--cols': count }}>
+      {cols.map((col, i) => (
+        <div className="pb-col" key={i}>
+          {i === count - 1 && welcome}
+          {col.map(({ ev, order }) => <EventCard key={ev.id} ev={ev} order={order} isTop={ev.organiserId === topId} />)}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function Welcome({ postTo, top }) {
   return (
     <article className="welcome" aria-label="Welcome">
       <span className="att-pin att-pin--orange welcome-pin" />
-      <h2>Welcome to the Pinboard</h2>
+      <h2>One city. One board. Plenty to do.</h2>
+      <p>Knowledge, culture, experiences and beyond. Every day. Every week. Every month.</p>
       <p>
-        A wall of things we found, made and loved: moments from our events, questions we
-        couldn&rsquo;t stop thinking about, and links worth your time.
+        Know something worth showing up for? <Link to={postTo}>Pin it for free</Link>. <Link to="/rules">Read
+        the rules</Link>, <Link to="/signup">get approved</Link>, go live.
       </p>
+      {top && <p className="top-line"><span aria-hidden="true">★</span> Top contributor: <b>{top.name}</b></p>}
       <span className="welcome-sign">TCQ</span>
     </article>
   )
 }
 
-const STICKERS = { today: 'Today', tcq: 'TCQ' }
+const STICKERS = { star: '★', tcq: 'TCQ' }
 
-function EventCard({ ev, today }) {
+const EventCard = memo(function EventCard({ ev, order, isTop }) {
   const look = lookOf(ev.id)
-  const sticker = ev.date === today ? 'today' : ev.isTcq ? 'tcq' : null
+  const sticker = isTop ? 'star' : ev.isTcq ? 'tcq' : null
+  const style = {
+    '--tilt': `${look.tilt}deg`,
+    '--w': look.width,
+    '--x': `${((1 - look.width) / 2 + look.shift) * 100}%`,
+    '--lap': `${-look.lap}px`,
+    '--order': order + 1,
+  }
   return (
-    <div className={`pin-wrap pin-wrap--${look.attach}`} style={{ '--tilt': `${look.tilt}deg` }}>
+    <div className={`pin-wrap pin-wrap--${look.attach}`} style={style}>
       <button className="pin pin--photo" onClick={() => openEvent(ev.id)} aria-label={`Open event: ${ev.title}`}>
-        <img className="pin-img" src={ev.poster.src} width={ev.poster.w} height={ev.poster.h} alt="" loading="lazy" decoding="async" />
+        <img className="pin-img" src={ev.poster.thumb} width={ev.poster.w} height={ev.poster.h} style={{ aspectRatio: cardRatio(ev.poster) }} alt="" loading="lazy" decoding="async" />
         <span className="pin-body">
           <span className="pin-board">{tagOf(ev)}</span>
           <span className="pin-title">{ev.title}</span>
-          <span className="pin-when">{formatShort(ev.date)}{ev.time && ` · ${ev.time}`} · {ev.area}</span>
+          <span className="pin-when">{formatShort(ev.date)} · {ev.area}</span>
         </span>
       </button>
       <Attachment kind={look.attach} colour={look.colour} />
       {sticker && <span className={`stk stk--${sticker}`} aria-hidden="true">{STICKERS[sticker]}</span>}
     </div>
   )
-}
+})
 
 // Count a view once per event per browser session.
 function useCountView(id) {
@@ -211,7 +265,7 @@ function useCountView(id) {
   }, [id])
 }
 
-function EventModal({ ev, onClose, onPrev, onNext }) {
+function EventModal({ ev, isTop, onClose, onPrev, onNext }) {
   const [copied, setCopied] = useState(false)
   const layer = useRef(null)
   const card = useRef(null)
@@ -251,11 +305,10 @@ function EventModal({ ev, onClose, onPrev, onNext }) {
           <span className="pin-board">{tagOf(ev)}</span>
           <h2>{ev.title}</h2>
           <dl className="pm-facts">
-            <dt>When</dt><dd>{formatDay(ev.date)}{ev.time && `, ${ev.time}`}</dd>
-            <dt>Where</dt><dd>{ev.venue ? `${ev.venue}, ${ev.area}` : ev.area}</dd>
-            <dt>By</dt><dd>{ev.orgName}</dd>
+            <dt>When</dt><dd>{formatDay(ev.date)}</dd>
+            <dt>Where</dt><dd>{ev.area}</dd>
+            <dt>Pinned by</dt><dd>{ev.orgName}{isTop && <span className="chip chip--top">★ Top contributor</span>}</dd>
           </dl>
-          {ev.description && <p>{ev.description}</p>}
           <div className="pm-actions">
             {ev.bookingUrl && (
               <a className="fp-show" href={ev.bookingUrl} target="_blank" rel="noopener noreferrer nofollow" onClick={() => api.recordClick(ev.id)}>
@@ -333,7 +386,7 @@ function FilterPopup({ events, filters, setFilters, query, setQuery, shown, onCl
           ref={searchRef}
           className="pb-search"
           type="search"
-          placeholder="Search events, organisers, venues"
+          placeholder="Search events, areas, contributors"
           aria-label="Search events"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -348,20 +401,13 @@ function FilterPopup({ events, filters, setFilters, query, setQuery, shown, onCl
                 role="radio"
                 aria-checked={filters.source === s.id}
                 className={`seg-btn${filters.source === s.id ? ' is-active' : ''}`}
-                onClick={() => set({ source: s.id, wing: 'all', category: 'all' })}
+                onClick={() => set({ source: s.id })}
               >
                 {s.label}<span className="seg-count">{counts[s.id]}</span>
               </button>
             ))}
           </div>
         </div>
-
-        {filters.source === 'tcq' && (
-          <ChipGroup title="Wing" options={[{ id: 'all', label: 'All wings' }, ...WINGS]} value={filters.wing} onChange={(wing) => set({ wing })} />
-        )}
-        {filters.source === 'other' && (
-          <ChipGroup title="Category" options={[{ id: 'all', label: 'All kinds' }, ...CATEGORIES]} value={filters.category} onChange={(category) => set({ category })} />
-        )}
 
         <ChipGroup title="When" options={WHEN} value={filters.when} onChange={(when) => set({ when, month: '' })} />
 

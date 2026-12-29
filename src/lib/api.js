@@ -34,7 +34,7 @@ export class AccountStatusError extends Error {
   }
 }
 
-// Turns database and auth errors into sentences an organiser can act on.
+// Turns database and auth errors into sentences a contributor can act on.
 export function friendly(error) {
   const msg = error?.message ?? String(error)
   if (/invalid login credentials/i.test(msg)) return 'That email and password do not match.'
@@ -42,6 +42,7 @@ export function friendly(error) {
   if (/row-level security|violates row/i.test(msg)) return 'That was not allowed. Check that your account is approved and the event date is today or later.'
   if (/only an admin/i.test(msg)) return 'Only an admin can change that.'
   if (/password should be|weak password/i.test(msg)) return 'Please choose a stronger password (at least 8 characters).'
+  if (/organisers_phone|'phone' column/i.test(msg)) return 'That phone number could not be saved. Check it and try again.'
   if (/failed to fetch|network/i.test(msg)) return 'Could not reach the server. Check your connection and try again.'
   return msg
 }

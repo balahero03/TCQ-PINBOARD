@@ -5,10 +5,10 @@
 :root {
   --cork: #6a473b;   /* brown 68%, orange 32% */
   --note: #eccdb7;   /* orange 38%, cream 62% */
-  --shadow-sm: drop-shadow(0 2px 2px rgba(20, 10, 8, 0.35));
-  --shadow-lg: drop-shadow(0 10px 14px rgba(20, 10, 8, 0.28));
-  /* The board's papers use box-shadow: a drop-shadow filter around tilted,
-     animated pieces leaves smears and stray fragments on some phone GPUs. */
+  /* Shadows are box-shadows only, never filters (drop-shadow, backdrop blur):
+     filters around tilted or animated pieces leave smears and stray fragments
+     on some GPUs. */
+  --shadow-card: 0 2px 4px rgba(20, 10, 8, 0.35);
   --shadow-paper: 0 2px 4px rgba(20, 10, 8, 0.35), 0 10px 26px rgba(20, 10, 8, 0.28);
 }
 
@@ -21,6 +21,7 @@ body {
 .frame { padding: clamp(6px, 1vw, 14px); min-height: 100svh; }
 
 .pb {
+  position: relative;
   min-height: calc(100svh - 2 * clamp(6px, 1vw, 14px));
   display: flex;
   flex-direction: column;
@@ -30,7 +31,6 @@ body {
     url('./assets/cork-flecks.svg'),
     url('./assets/cork-grain.svg'),
     var(--cork);
-  background-attachment: fixed, scroll, scroll, scroll;
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.06),
     inset 0 3px 10px rgba(0, 0, 0, 0.45);
@@ -48,7 +48,7 @@ body {
   padding: 22px var(--gutter) 0;
 }
 .pb-brand { justify-self: start; display: flex; align-items: center; min-width: 44px; min-height: 44px; }
-.pb-brand img { height: 46px; width: auto; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4)); }
+.pb-brand img { height: 46px; width: auto; }
 
 /* ── Title ──────────────────────────────────────────────────────────────── */
 /* The title link shrinks to the letters, so "The" is placed against the word
@@ -167,6 +167,10 @@ body {
   margin-bottom: 0.55rem;
 }
 .welcome p { font-size: 0.88rem; line-height: 1.45rem; opacity: 0.88; }
+.welcome p + p { margin-top: 0.35rem; }
+.welcome a { color: var(--orange-deep); font-weight: 600; }
+.top-line { font-size: 0.88rem; line-height: 1.45; }
+.top-line span { color: var(--orange-deep); }
 .welcome-sign {
   display: block;
   margin-top: 0.4rem;
@@ -208,6 +212,31 @@ body {
   animation: draw 1.8s ease-in-out 0.6s forwards;
 }
 @keyframes draw { to { stroke-dashoffset: 0; } }
+
+/* Links at the end of the page, across from the cats and standing on the same
+   line. Not fixed like the cats: posters would half cover them. */
+.corner {
+  position: absolute;
+  z-index: 2;
+  left: var(--gutter);
+  bottom: calc(min(400px, 40vw) * 0.0925 + 0.5rem);   /* the line's height within the drawing */
+  display: flex;
+  gap: 1.8rem;
+}
+.corner a {
+  padding: 0.3rem 0;
+  font-family: 'Newsreader', serif;
+  font-style: italic;
+  font-size: 1.2rem;
+  line-height: 1.2;
+  color: var(--cream-light);
+  text-decoration: none;
+}
+.corner a:hover { color: var(--orange); }
+.corner a:focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; border-radius: 3px; }
+/* The content sits above the corner links; let clicks through its empty parts. */
+.pb-board, .pb-cols, .pb-col, .pb-today, .shell-main { pointer-events: none; }
+.pb-col > *, .pb-board > .welcome, .pb-empty, .shell-main > * { pointer-events: auto; }
 
 /* ── Filters button and pop-up ─────────────────────────────────────────── */
 .filter-btn {
@@ -278,8 +307,7 @@ body {
   position: fixed;
   inset: 0;
   z-index: 40;
-  background: rgba(46, 28, 28, 0.55);
-  backdrop-filter: blur(2px);
+  background: rgba(46, 28, 28, 0.62);
   animation: fade 0.2s ease-out;
 }
 .fp {
@@ -422,19 +450,60 @@ body {
 /* ── Board (JS-balanced columns) ───────────────────────────────────────── */
 .pb-board {
   flex: 1;
-  display: grid;
-  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-  gap: clamp(1.4rem, 2.4vw, 2.4rem);
-  align-items: start;
   position: relative;
   z-index: 3;
   padding: clamp(2.2rem, 4vw, 3.4rem) var(--gutter) clamp(9rem, 16vw, 13rem);
 }
+.pb-more { height: 1px; }
+.pb-cols {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: clamp(1.4rem, 2.4vw, 2.4rem);
+  align-items: start;
+}
+/* Overlapping: cards are a little wider than their column, and each is stuck
+   over the bottom edge of the one above. The caption keeps blank paper at its
+   edges, so what gets covered is never the title or date. */
+.pb-cols--messy { gap: 0.5rem; }
+.pb-cols--messy .pb-col { gap: 0; }
+.pb-cols--messy .pin-wrap { width: calc(100% * var(--w)); margin-left: var(--x); z-index: var(--order); }
+.pb-cols--messy .pin-wrap + .pin-wrap { margin-top: var(--lap); }
+.pb-cols--messy .welcome + .pin-wrap { margin-top: 1.8rem; }
+.pb-cols--messy .pin-body { padding: 0.9rem 1.7rem 3.2rem; }
+.pb-cols--messy .att-clip { top: -9px; }
+.pb-cols--messy .att-tape--tl, .pb-cols--messy .att-tape--tr { width: 58px; height: 20px; }
+.pb-cols--messy .att-tape--tl { left: -18px; }
+.pb-cols--messy .att-tape--tr { right: -18px; }
+
+/* Today's events: their own space at the top of the board. */
+.pb-today {
+  margin-bottom: 2.4rem;
+  padding: 1.4rem 1.4rem 2rem;
+  border-radius: 6px;
+  background: rgba(30, 15, 12, 0.28);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.pb-label {
+  position: relative;
+  width: fit-content;
+  margin-bottom: 1.5rem;
+  padding: 0.35rem 1.1rem 0.4rem;
+  background: var(--orange);
+  color: var(--maroon);
+  font-family: 'Newsreader', serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(1.25rem, 1.8vw, 1.6rem);
+  line-height: 1.2;
+  transform: rotate(-1.5deg);
+  box-shadow: var(--shadow-card);
+}
+.pb-label--plain { background: var(--cream-light); color: var(--brown); transform: rotate(1deg); }
 .pb-col { display: flex; flex-direction: column; gap: clamp(1.8rem, 3vw, 2.8rem); }
 .pb-empty {
-  grid-column: 1 / -1;
-  justify-self: center;
   display: flex;
+  width: fit-content;
+  margin: 2rem auto 0;
   flex-direction: column;
   align-items: center;
   gap: 0.9rem;
@@ -442,7 +511,7 @@ body {
   background: var(--cream-light);
   color: var(--brown);
   transform: rotate(-1.5deg);
-  filter: var(--shadow-sm);
+  box-shadow: var(--shadow-card);
 }
 .pb-empty p { font-family: 'Newsreader', serif; font-style: italic; font-size: 1.3rem; }
 .pb-empty .outline-btn { padding: 0.5rem 1.2rem; font-size: 0.7rem; }
@@ -462,9 +531,10 @@ body {
   .pin-wrap:hover {
     transform: rotate(0deg) translateY(-5px);
     box-shadow: 0 4px 8px rgba(20, 10, 8, 0.3), 0 20px 40px rgba(20, 10, 8, 0.3);
-    z-index: 2;
+    z-index: 9999;
   }
 }
+.pb-cols .pin-wrap:hover, .pb-cols .pin-wrap:focus-within { z-index: 9999; }
 @keyframes pin-in {
   from { opacity: 0; transform: translateY(14px) rotate(var(--tilt)); }
   to   { opacity: 1; transform: rotate(var(--tilt)); }
@@ -485,7 +555,7 @@ body {
 
 /* Photos: a print with a white border and a caption strip */
 .pin--photo { padding: 9px 9px 0; }
-.pin-img { width: 100%; height: auto; background: var(--cream-dark); }
+.pin-img { width: 100%; height: auto; object-fit: cover; background: var(--cream-dark); }
 
 .pin-body { min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 0.35rem; padding: 0.9rem 0.4rem 1rem; }
 .pin--note .pin-body, .pin--link .pin-body { padding: 1rem 1.2rem 1.2rem; }
@@ -574,7 +644,6 @@ body {
   stroke: #e8e2d8;
   stroke-width: 2.4;
   stroke-linecap: round;
-  filter: drop-shadow(1px 2px 1px rgba(15, 8, 6, 0.45));
 }
 
 /* ── Stickers: small round badges slapped on a corner ───────────────────── */
@@ -599,24 +668,7 @@ body {
 .stk--new      { background: var(--orange); color: var(--maroon); }
 .stk--star     { background: var(--cream-light); color: var(--orange-deep); font-size: 1.35rem; }
 .stk--question { background: var(--brown); color: var(--cream-light); font-family: 'Newsreader', serif; font-style: italic; font-weight: 400; font-size: 1.7rem; letter-spacing: 0; }
-.stk--today    { background: var(--orange-deep); color: var(--cream-light); font-size: 0.58rem; }
 .stk--tcq      { background: var(--white); color: var(--brown); border: 2px solid var(--orange); font-size: 0.62rem; }
-
-/* ── Footer ─────────────────────────────────────────────────────────────── */
-.pb-footer {
-  position: relative;
-  z-index: 4;   /* slides over the fixed cats at the end of the page */
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1.5rem var(--gutter);
-  background: var(--maroon);
-  color: var(--cream-light);
-  font-size: 0.82rem;
-}
-.pb-footer a { color: var(--orange); text-decoration: none; font-weight: 600; }
-.pb-footer a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.pb-footer-links { display: flex; flex-wrap: wrap; gap: 0.4rem 1.3rem; }
 
 /* ── Pin modal ──────────────────────────────────────────────────────────── */
 .pm {
@@ -627,7 +679,6 @@ body {
   place-items: center;
   padding: clamp(0.75rem, 4vw, 3rem) 5rem;   /* the sides hold the previous and next buttons */
   background: rgba(46, 28, 28, 0.86);
-  backdrop-filter: blur(4px);
   animation: fade 0.2s ease-out;
 }
 @keyframes fade { from { opacity: 0; } }
@@ -719,6 +770,9 @@ body {
   .hero-word { font-size: clamp(1.75rem, 8.6vw, 3.4rem); }
   .hero-title--small .hero-word { font-size: clamp(1.5rem, 5vw, 2.2rem); }
   .hero-the { font-size: 1.1rem; }
+  .corner { flex-direction: column; gap: 0; }
+  .corner a { font-size: 1.05rem; }
+  .pb .pb-board, .pb .shell-main { padding-bottom: 11.5rem; }   /* room for them under the last poster */
 }
 
 @media (max-width: 1100px) {
@@ -754,8 +808,8 @@ body {
     background: var(--cream-light);
   }
   .seg-btn { padding: 0.55rem 0.3rem; font-size: 0.78rem; }
-  .pb { background-attachment: scroll; }   /* a fixed layer repaints the whole board on every scroll */
   .cats svg { width: min(44vw, 240px); }
+  .corner { bottom: calc(min(44vw, 240px) * 0.0925 + 0.3rem); }
   .cats { padding-right: 4vw; }
   .stk { top: -10px; right: -10px; }
 }
@@ -783,8 +837,12 @@ body {
   .pb-header .hero-title:not(.hero-title--small) .hero-the { font-size: 0.95rem; }
   .hero-sub { margin-top: 0.6rem; font-size: 0.56rem; }
 
-  .pb-board { padding: 1.5rem 12vw 7.5rem; }
+  .corner a { font-size: 0.95rem; }
+  .pb-board { padding: 1.5rem 12vw 9rem; }
+  .pb-board > .welcome { margin-bottom: 1.8rem; }
   .pb-col { gap: 1.6rem; }
+  .pb-today { margin: 0 -5vw 1.8rem; padding: 1.1rem 5vw 1.6rem; }
+  .pb-label { margin-bottom: 1.2rem; }
   .welcome { --note-tilt: 1deg; padding: 1.5rem 1rem 0.7rem 1.8rem; }
   .welcome h2 { font-size: 1.1rem; margin-bottom: 0.3rem; }
   .welcome p { font-size: 0.78rem; line-height: 1.2rem; }
@@ -792,6 +850,7 @@ body {
   .welcome-pin { top: 6px; width: 14px; height: 14px; }
   .pin--photo { padding: 7px 7px 0; }
   .pin-body { gap: 0.2rem; padding: 0.6rem 0.35rem 0.75rem; }
+  .pb-cols--messy .pin-body { padding: 0.7rem 1.3rem 2.9rem; }
   .pin-board { font-size: 0.6rem; }
   .pin-title { font-size: 0.95rem; }
   .pin-when { font-size: 0.72rem; }
@@ -851,6 +910,7 @@ body {
 /* Fingers need bigger targets than a mouse. */
 @media (pointer: coarse) {
   .filter-btn, .post-btn, .outline-btn, .fp-show, .fp-clear, .seg-btn { min-height: 44px; }
+  .corner a { padding: 0.5rem 0; }
   .pb-chip { min-height: 40px; }
   .fp-x, .pm-close { width: 2.75rem; height: 2.75rem; }
   .fp-field select { min-height: 44px; }

@@ -1,27 +1,6 @@
-// Lists shared by the board, the event form and the admin pages. The ids must
-// match the CHECK constraints in supabase/schema.sql.
+// Lists shared by the board, the event form and the admin pages.
 
 export const CONTACT_EMAIL = 'thecuriosityquotient@gmail.com'
-
-// TCQ's five wings, as on tcqindia.com (only TCQ's own events have a wing)
-export const WINGS = [
-  { id: 'quizzes', label: 'Quizzes' },
-  { id: 'circles', label: 'Circles' },
-  { id: 'collabs', label: 'Collabs' },
-  { id: 'writes', label: 'Writes' },
-  { id: 'teaches', label: 'Teaches' },
-]
-
-export const CATEGORIES = [
-  { id: 'quiz', label: 'Quizzes' },
-  { id: 'talk', label: 'Talks & discussions' },
-  { id: 'workshop', label: 'Workshops' },
-  { id: 'music', label: 'Music' },
-  { id: 'arts', label: 'Arts' },
-  { id: 'screening', label: 'Screenings' },
-  { id: 'social', label: 'Social & meetups' },
-  { id: 'other', label: 'Other' },
-]
 
 export const AREAS = [
   'Adyar', 'Alwarpet', 'Anna Nagar', 'Anna Salai', 'Ashok Nagar', 'Besant Nagar', 'Chromepet',
@@ -31,6 +10,15 @@ export const AREAS = [
   'Online', 'Elsewhere in Chennai',
 ]
 
+// "Who are you?" on the event form. The ids match the CHECK on events.posted_as
+// in supabase/schema.sql.
+export const POSTED_AS = [
+  { id: 'organiser', label: 'I’m organising the event' },
+  { id: 'company', label: 'My company is organising the event' },
+  { id: 'friend', label: 'I’m posting for my friend' },
+  { id: 'shoutout', label: 'I just want to shout this out' },
+]
+
 export const TAKEDOWN_REASONS = [
   'Out of scope for the board',
   'Wrong or misleading details',
@@ -38,11 +26,5 @@ export const TAKEDOWN_REASONS = [
   'Poster not suitable',
 ]
 
-export const wingLabel = Object.fromEntries(WINGS.map((w) => [w.id, w.label]))
-export const categoryLabel = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.label]))
-
-// "TCQ · Quizzes" or "Talks & discussions · Some Org"
-export function tagOf(ev) {
-  if (ev.isTcq) return `TCQ · ${wingLabel[ev.wing] ?? categoryLabel[ev.category] ?? 'Event'}`
-  return `${categoryLabel[ev.category] ?? 'Event'} · ${ev.orgName}`
-}
+// The small line above a title: whose event it is.
+export const tagOf = (ev) => (ev.isTcq ? 'TCQ event' : ev.orgName)

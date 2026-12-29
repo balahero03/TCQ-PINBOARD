@@ -1,4 +1,4 @@
-// Pages by path. The board is the home page; the rest are organiser and admin pages.
+// Pages by path. The board is the home page; the rest are contributor and admin pages.
 import { AuthProvider } from './lib/auth.jsx'
 import { Link } from './lib/router.jsx'
 import { usePath } from './lib/nav.js'
@@ -7,6 +7,7 @@ import { Forgot, Login, ResetPassword, Signup } from './pages/Auth.jsx'
 import Organiser from './pages/Organiser.jsx'
 import EventForm from './pages/EventForm.jsx'
 import Admin from './pages/Admin.jsx'
+import Faq from './pages/Faq.jsx'
 import Rules from './pages/Rules.jsx'
 import { Paper, Shell } from './components/Shell.jsx'
 import './App.css'
@@ -27,6 +28,7 @@ function Routes() {
     case path === '/admin': return <Admin tab="posters" />
     case path === '/admin/organisers': return <Admin tab="organisers" />
     case path === '/rules': return <Rules />
+    case path === '/faq': return <Faq />
     default:
       return (
         <Shell title="Not found">

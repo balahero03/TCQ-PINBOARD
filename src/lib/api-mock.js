@@ -5,7 +5,7 @@
 //
 // Seeded logins (password for all: test1234):
 //   admin@tcq.test         admin, TCQ account
-//   organiser@test.com     approved organiser
+//   organiser@test.com     approved contributor
 //   pending@test.com       waiting for approval
 //   suspended@test.com     suspended
 // Reset with: localStorage.removeItem('pinboard-mock')
@@ -28,25 +28,25 @@ const now = () => new Date().toISOString()
 function seed() {
   const t = todayIst()
   const user = (email, orgName, status, extra = {}) => ({
-    id: id(), email, password: 'test1234', orgName, status, role: 'organiser', isTcq: false,
+    id: id(), email, phone: '+919876543210', password: 'test1234', orgName, status, role: 'organiser', isTcq: false,
     acceptedRulesAt: now(), createdAt: now(), reviewedAt: status === 'pending' ? null : now(), ...extra,
   })
   const admin = user('admin@tcq.test', 'The Curiosity Quotient', 'approved', { role: 'admin', isTcq: true })
   const org = user('organiser@test.com', 'Speak Up Chennai', 'approved')
   const users = [admin, org, user('pending@test.com', 'New Collective', 'pending'), user('suspended@test.com', 'Old Club', 'suspended')]
   const ev = (o, date, title, f) => ({
-    id: id(), organiserId: o.id, orgName: o.orgName, isTcq: o.isTcq, title, date, time: '', venue: '', wing: '',
-    bookingUrl: '', description: '', status: 'live', takedownReason: '', views: 0, clicks: 0,
+    id: id(), organiserId: o.id, orgName: o.orgName, isTcq: o.isTcq, title, date,
+    bookingUrl: '', postedAs: 'organiser', status: 'live', takedownReason: '', views: 0, clicks: 0,
     createdAt: now(), updatedAt: now(), ...f,
   })
   const events = [
-    ev(admin, t, 'ABCQ: Anybody Can Quiz', { area: 'Royapettah', venue: '2Olives, Whites Road', time: '8 PM', category: 'quiz', wing: 'quizzes', posterPath: sixTo60, poster: { w: 1600, h: 1200 }, bookingUrl: 'https://tcqindia.com', description: 'Thursdays are for quizzing. Teams of up to four.', views: 12, clicks: 4 }),
-    ev(org, addDays(t, 2), 'Speak Up Chennai', { area: 'T. Nagar', venue: '11th floor, LBR Towers', time: '11 AM', category: 'talk', posterPath: madras, poster: { w: 1178, h: 1519 }, description: 'An evidence-powered citizens\u2019 discussion on why Indian roads stay poorly maintained.', views: 7 }),
-    ev(admin, addDays(t, 5), 'Circles: Stargazing', { area: 'ECR', time: '7 PM', category: 'social', wing: 'circles', posterPath: circles, poster: { w: 900, h: 1600 } }),
-    ev(org, addDays(t, 12), 'Mural workshop', { area: 'Besant Nagar', category: 'workshop', posterPath: walls, poster: { w: 1200, h: 1600 }, bookingUrl: 'https://example.com/book' }),
-    ev(admin, addDays(t, 35), 'What? Why? Wow', { area: 'Nungambakkam', venue: 'Goethe-Institut', category: 'workshop', wing: 'teaches', posterPath: goethe, poster: { w: 960, h: 1280 } }),
-    ev(org, addDays(t, -3), 'Last week\u2019s quiz', { area: 'Adyar', category: 'quiz', posterPath: abuzz, poster: { w: 1080, h: 720 }, views: 30, clicks: 9 }),
-    ev(org, addDays(t, 8), 'Taken-down example', { area: 'Adyar', category: 'other', posterPath: abuzz, poster: { w: 1080, h: 720 }, status: 'taken_down', takedownReason: 'Duplicate post' }),
+    ev(admin, t, 'ABCQ: Anybody Can Quiz', { area: 'Royapettah', posterPath: sixTo60, poster: { w: 1600, h: 1200 }, bookingUrl: 'https://tcqindia.com', views: 12, clicks: 4 }),
+    ev(org, addDays(t, 2), 'Speak Up Chennai', { area: 'T. Nagar', posterPath: madras, poster: { w: 1178, h: 1519 }, views: 7 }),
+    ev(admin, addDays(t, 5), 'Circles: Stargazing', { area: 'ECR', posterPath: circles, poster: { w: 900, h: 1600 } }),
+    ev(org, addDays(t, 12), 'Mural workshop', { area: 'Besant Nagar', posterPath: walls, poster: { w: 1200, h: 1600 }, bookingUrl: 'https://example.com/book' }),
+    ev(admin, addDays(t, 35), 'What? Why? Wow', { area: 'Nungambakkam', posterPath: goethe, poster: { w: 960, h: 1280 } }),
+    ev(org, addDays(t, -3), 'Last week\u2019s quiz', { area: 'Adyar', posterPath: abuzz, poster: { w: 1080, h: 720 }, views: 30, clicks: 9 }),
+    ev(org, addDays(t, 8), 'Taken-down example', { area: 'Adyar', posterPath: abuzz, poster: { w: 1080, h: 720 }, status: 'taken_down', takedownReason: 'Duplicate post' }),
   ]
   return { users, events }
 }
@@ -72,10 +72,10 @@ const currentSession = () => {
 const isAdmin = (u = me()) => u?.role === 'admin' && u.status === 'approved'
 const isApproved = (u = me()) => u?.status === 'approved'
 const profileOf = (u) => u && ({
-  id: u.id, orgName: u.orgName, email: u.email, status: u.status, role: u.role, isTcq: u.isTcq,
+  id: u.id, orgName: u.orgName, email: u.email, phone: u.phone ?? '', status: u.status, role: u.role, isTcq: u.isTcq,
   acceptedRulesAt: u.acceptedRulesAt, createdAt: u.createdAt, reviewedAt: u.reviewedAt,
 })
-const out = (e) => structuredClone({ ...e, poster: { ...e.poster, src: e.posterPath } })
+const out = (e) => structuredClone({ ...e, poster: { ...e.poster, src: e.posterPath, thumb: e.thumbPath ?? e.posterPath } })
 const requireUser = () => {
   const u = me()
   if (!u) throw new Error('Please log in again.')
@@ -85,7 +85,6 @@ const requireUser = () => {
 function validate(f) {
   if (!f.title?.trim() || f.title.trim().length < 2 || f.title.trim().length > 100) throw new Error('Title must be 2 to 100 characters.')
   if (f.bookingUrl && !/^https:\/\/\S+$/.test(f.bookingUrl.trim())) throw new Error('Booking link must start with https://')
-  if ((f.description ?? '').length > 300) throw new Error('Description is too long.')
 }
 
 const blobToDataUrl = (blob) => new Promise((res) => {
@@ -94,9 +93,15 @@ const blobToDataUrl = (blob) => new Promise((res) => {
   r.readAsDataURL(blob)
 })
 
-const fields = (f, owner) => ({
-  title: f.title.trim(), date: f.date, time: f.time.trim(), area: f.area, venue: f.venue.trim(),
-  category: f.category, wing: owner.isTcq ? f.wing : '', bookingUrl: f.bookingUrl.trim(), description: f.description.trim(),
+const posterOf = async (image) => ({
+  posterPath: await blobToDataUrl(image.blob),
+  thumbPath: image.thumb ? await blobToDataUrl(image.thumb) : null,
+  poster: { w: image.w, h: image.h },
+})
+
+const fields = (f) => ({
+  title: f.title.trim(), date: f.date, area: f.area,
+  bookingUrl: f.bookingUrl.trim(), postedAs: f.postedAs,
 })
 
 export default {
@@ -112,11 +117,11 @@ export default {
     listeners.add(cb)
     return () => listeners.delete(cb)
   },
-  async signUp({ orgName, email, password }) {
+  async signUp({ orgName, email, phone, password }) {
     await wait()
     if (db.users.some((u) => u.email.toLowerCase() === email.toLowerCase())) return { needsConfirmation: true }
     db.users.push({
-      id: id(), email, password, orgName: orgName.trim() || email.split('@')[0], status: 'pending', role: 'organiser',
+      id: id(), email, phone, password, orgName: orgName.trim() || email.split('@')[0], status: 'pending', role: 'organiser',
       isTcq: false, acceptedRulesAt: now(), createdAt: now(), reviewedAt: null,
     })
     save()
@@ -150,8 +155,8 @@ export default {
   async getProfile() {
     return profileOf(me())
   },
-  async updateOrgName(orgName) {
-    requireUser().orgName = orgName.trim()
+  async updateAccount({ orgName, phone }) {
+    Object.assign(requireUser(), { orgName, phone })
     save()
   },
 
@@ -161,6 +166,12 @@ export default {
     const ok = new Set(db.users.filter((u) => u.status === 'approved').map((u) => u.id))
     return db.events.filter((e) => e.status === 'live' && e.date >= t && ok.has(e.organiserId))
       .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)).map(out)
+  },
+  async topContributor() {
+    const tally = db.users.filter((u) => u.status === 'approved' && u.role !== 'admin' && !u.isTcq)
+      .map((u) => ({ id: u.id, name: u.orgName, pins: db.events.filter((e) => e.organiserId === u.id && e.status === 'live').length }))
+      .filter((t) => t.pins >= 2).sort((a, b) => b.pins - a.pins)
+    return tally[0] ?? null
   },
   async recordView(eventId) {
     const e = db.events.find((x) => x.id === eventId && x.status === 'live' && x.date >= todayIst())
@@ -189,8 +200,8 @@ export default {
     if (!isApproved(u) || f.date < todayIst()) throw new Error('That was not allowed. Check that your account is approved and the event date is today or later.')
     validate(f)
     const e = {
-      id: id(), organiserId: u.id, orgName: u.orgName, isTcq: u.isTcq, ...fields(f, u),
-      posterPath: await blobToDataUrl(image.blob), poster: { w: image.w, h: image.h },
+      id: id(), organiserId: u.id, orgName: u.orgName, isTcq: u.isTcq, ...fields(f),
+      ...await posterOf(image),
       status: 'live', takedownReason: '', views: 0, clicks: 0, createdAt: now(), updatedAt: now(),
     }
     db.events.push(e)
@@ -204,8 +215,8 @@ export default {
     const owner = e && e.organiserId === u.id && isApproved(u) && f.date >= todayIst()
     if (!e || !(owner || isAdmin(u))) throw new Error('That event could not be saved. It may be in the past, or your account may no longer be approved.')
     validate(f)
-    Object.assign(e, fields(f, { isTcq: e.isTcq }), { updatedAt: now() })
-    if (image) Object.assign(e, { posterPath: await blobToDataUrl(image.blob), poster: { w: image.w, h: image.h } })
+    Object.assign(e, fields(f), { updatedAt: now() })
+    if (image) Object.assign(e, await posterOf(image))
     save()
     return out(e)
   },

@@ -1,4 +1,4 @@
-// Who is logged in, and their organiser profile (status, role, TCQ account).
+// Who is logged in, and their contributor profile (status, role, TCQ account).
 import { useCallback, useEffect, useState } from 'react'
 import { api, mode } from './api.js'
 import { AuthContext } from './auth-context.js'

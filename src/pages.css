@@ -1,4 +1,4 @@
-/* ── Organiser, admin and account pages ────────────────────────────────────
+/* ── Contributor, admin and account pages ────────────────────────────────────
    Same cork, fonts and colours as the board: content sits on cream paper. */
 
 .sr-only {
@@ -47,7 +47,8 @@
   border-radius: 3px;
   background: var(--cream-light);
   color: var(--brown);
-  filter: var(--shadow-sm) var(--shadow-lg);
+  box-shadow: var(--shadow-paper);
+  isolation: isolate;
   animation: pm-in 0.35s ease-out;
 }
 .paper + .paper { margin-top: 1.6rem; }
@@ -162,6 +163,9 @@ textarea.field-input { resize: vertical; min-height: 5.5rem; line-height: 1.5; }
 .steps { margin: 1.2rem 0 1rem 1.2rem; display: flex; flex-direction: column; gap: 0.6rem; font-size: 0.92rem; line-height: 1.5; }
 
 /* Status chips */
+.chip--top { background: var(--orange); color: var(--maroon); }
+.pm-facts .chip--top { margin-left: 0.5rem; }
+.dash-main .top-line { margin-bottom: 1rem; }
 .chip {
   display: inline-flex;
   align-items: center;
@@ -191,7 +195,8 @@ textarea.field-input { resize: vertical; min-height: 5.5rem; line-height: 1.5; }
   border-radius: 3px;
   background: var(--cream-light);
   color: var(--brown);
-  filter: var(--shadow-sm);
+  box-shadow: var(--shadow-card);
+  isolation: isolate;
 }
 .card:nth-child(odd) { transform: rotate(0.6deg); }
 .card:nth-child(even) { transform: rotate(-0.5deg); }
@@ -205,6 +210,8 @@ textarea.field-input { resize: vertical; min-height: 5.5rem; line-height: 1.5; }
 .ev-group-title { margin: 1.2rem 0 0.7rem; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; color: var(--orange-deep); }
 .ev-list, .org-list { list-style: none; display: flex; flex-direction: column; gap: 0.8rem; }
 .ev-row, .org-row {
+  content-visibility: auto;          /* long lists: skip drawing rows off screen */
+  contain-intrinsic-size: auto 150px;
   display: flex;
   gap: 1rem;
   padding: 0.9rem;
@@ -244,7 +251,8 @@ textarea.field-input { resize: vertical; min-height: 5.5rem; line-height: 1.5; }
   padding: 8px 8px 22px;
   background: var(--white);
   transform: rotate(-1.4deg);
-  filter: var(--shadow-sm) var(--shadow-lg);
+  box-shadow: var(--shadow-paper);
+  isolation: isolate;
 }
 .ef-pinned img { width: 100%; aspect-ratio: var(--ratio); object-fit: cover; max-height: 420px; }
 .ef-pick { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 0.5rem; }
@@ -297,6 +305,14 @@ textarea.field-input { resize: vertical; min-height: 5.5rem; line-height: 1.5; }
 /* Rules */
 .prose { margin-top: 1rem; font-size: 0.92rem; line-height: 1.6; }
 .prose h2 { margin: 1.4rem 0 0.5rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: var(--orange-deep); }
+.faq { margin-top: 1rem; }
+.faq details { border-bottom: 1px solid color-mix(in srgb, var(--brown) 15%, transparent); }
+.faq summary { padding: 0.85rem 0; font-size: 0.95rem; font-weight: 600; line-height: 1.4; cursor: pointer; }
+.faq summary::marker { color: var(--orange-deep); }
+.faq summary:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.faq p { padding: 0 0 1rem 1.1rem; font-size: 0.9rem; line-height: 1.6; }
+.faq a { color: var(--orange-deep); font-weight: 600; }
+.card-edit { margin-top: 1rem; }
 .prose ul { padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.4rem; }
 
 @media (max-width: 900px) {

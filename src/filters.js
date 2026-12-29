@@ -1,6 +1,5 @@
 // Filtering for the board. Only upcoming events are ever on the board (the
 // database hides past ones), so "When" narrows within the days ahead.
-import { tagOf } from './constants.js'
 import { addDays, monthKey, weekday } from './lib/dates.js'
 
 export const SOURCES = [
@@ -18,7 +17,7 @@ export const WHEN = [
   { id: 'month', label: 'This month' },
 ]
 
-export const DEFAULT_FILTERS = { source: 'all', wing: 'all', category: 'all', when: 'any', month: '', area: '' }
+export const DEFAULT_FILTERS = { source: 'all', when: 'any', month: '', area: '' }
 
 // Inclusive [from, to] date strings for a "when" choice. Weeks end on Sunday.
 function rangeFor(when, today) {
@@ -36,14 +35,12 @@ function rangeFor(when, today) {
 export function matches(ev, f, query, today) {
   if (f.source === 'tcq' && !ev.isTcq) return false
   if (f.source === 'other' && ev.isTcq) return false
-  if (f.source === 'tcq' && f.wing !== 'all' && ev.wing !== f.wing) return false
-  if (f.source === 'other' && f.category !== 'all' && ev.category !== f.category) return false
   if (f.month && monthKey(ev.date) !== f.month) return false
   if (f.area && ev.area !== f.area) return false
   const [from, to] = rangeFor(f.when, today)
   if (ev.date < from || ev.date > to) return false
   if (query) {
-    const hay = `${ev.title} ${ev.description} ${ev.venue} ${ev.area} ${ev.orgName} ${tagOf(ev)}`.toLowerCase()
+    const hay = `${ev.title} ${ev.area} ${ev.orgName}`.toLowerCase()
     if (!hay.includes(query)) return false
   }
   return true
@@ -51,5 +48,4 @@ export function matches(ev, f, query, today) {
 
 // How many choices differ from the defaults, for the badge on the Filters button.
 export const activeCount = (f) =>
-  (f.source !== 'all') + (f.source === 'tcq' && f.wing !== 'all') + (f.source === 'other' && f.category !== 'all') +
-  (f.when !== 'any') + (f.month !== '') + (f.area !== '')
+  (f.source !== 'all') + (f.when !== 'any') + (f.month !== '') + (f.area !== '')

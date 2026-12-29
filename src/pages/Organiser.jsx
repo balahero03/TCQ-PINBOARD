@@ -1,9 +1,10 @@
-// An organiser's own page: account details, password, and their events.
+// A contributor's own page: account details, password, and their events.
 import { useCallback, useEffect, useState } from 'react'
-import { CONTACT_EMAIL, categoryLabel, wingLabel } from '../constants.js'
+import { CONTACT_EMAIL } from '../constants.js'
 import { api, friendly } from '../lib/api.js'
 import { useAuth } from '../lib/auth-context.js'
 import { formatDay, todayIst } from '../lib/dates.js'
+import { PHONE_ERROR, cleanPhone } from '../lib/phone.js'
 import { statusOf } from '../lib/status.js'
 import { Link } from '../lib/router.jsx'
 import { Dialog, Notice, Paper, RequireOrganiser, Shell } from '../components/Shell.jsx'
@@ -23,6 +24,9 @@ function OrganiserPage({ profile }) {
   })
   const [deleting, setDeleting] = useState(null)
   const [busy, setBusy] = useState(false)
+
+  const [isTop, setIsTop] = useState(false)
+  useEffect(() => { api.topContributor().then((t) => setIsTop(t?.id === profile.id), () => {}) }, [profile.id])
 
   const load = useCallback(() => api.listMine().then(setEvents, (e) => setError(friendly(e))), [])
   useEffect(() => { load() }, [load])
@@ -53,6 +57,7 @@ function OrganiserPage({ profile }) {
           <div className="dash-toolbar">
             <Link to="/organiser/new" className="solid-btn">+ Add an event</Link>
           </div>
+          {isTop && <p className="top-line"><span aria-hidden="true">★</span> You&rsquo;re the top contributor. Your posters wear a star on the board.</p>}
           <Notice kind="ok">{flash}</Notice>
           <Notice kind="error">{error}</Notice>
           {events === null && !error && <p className="shell-wait">Loading your events…</p>}
@@ -90,13 +95,13 @@ function EventList({ title, events, onDelete }) {
           const st = statusOf(ev)
           return (
             <li key={ev.id} className="ev-row">
-              <img className="ev-thumb" src={ev.poster.src} alt="" width={ev.poster.w} height={ev.poster.h} loading="lazy" />
+              <img className="ev-thumb" src={ev.poster.thumb} alt="" width={ev.poster.w} height={ev.poster.h} loading="lazy" />
               <div className="ev-info">
                 <div className="ev-title-line">
                   <span className="ev-title">{ev.title}</span>
                   <span className={`chip chip--${st.id}`}>{st.label}</span>
                 </div>
-                <span className="ev-meta">{formatDay(ev.date)}{ev.time && ` · ${ev.time}`} · {ev.area} · {ev.isTcq && ev.wing ? wingLabel[ev.wing] : categoryLabel[ev.category]}</span>
+                <span className="ev-meta">{formatDay(ev.date)} · {ev.area}</span>
                 {st.id === 'down' && (
                   <span className="ev-reason">
                     Taken down by TCQ{ev.takedownReason && `: ${ev.takedownReason}`}. Questions? <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
@@ -121,17 +126,21 @@ function AccountCard({ profile }) {
   const { refresh } = useAuth()
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(profile.orgName)
+  const [phone, setPhone] = useState(profile.phone)
   const [msg, setMsg] = useState({})
 
   const save = async (e) => {
     e.preventDefault()
     const n = name.trim()
-    if (n.length < 2 || n.length > 80) return setMsg({ error: 'Organisation name must be 2 to 80 characters.' })
+    if (n.length < 2 || n.length > 80) return setMsg({ error: 'Your name or organisation must be 2 to 80 characters.' })
+    const tel = cleanPhone(phone)
+    if (!tel) return setMsg({ error: PHONE_ERROR })
     try {
-      await api.updateOrgName(n)
+      await api.updateAccount({ orgName: n, phone: tel })
       await refresh()
+      setPhone(tel)
       setEditing(false)
-      setMsg({ ok: 'Saved. New events will show this name.' })
+      setMsg({ ok: n === profile.orgName ? 'Saved.' : 'Saved. New events will show this name.' })
     } catch (err) {
       setMsg({ error: friendly(err) })
     }
@@ -142,19 +151,22 @@ function AccountCard({ profile }) {
       <h2 className="card-title">Account</h2>
       {editing ? (
         <form className="form" onSubmit={save} noValidate>
-          <Field label="Organisation name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
+          <Field label="Name or organisation" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
+          <Field label="Phone number" type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} hint="Only TCQ sees this." maxLength={24} />
           <div className="form-actions">
-            <button type="button" className="mini-btn" onClick={() => { setEditing(false); setName(profile.orgName); setMsg({}) }}>Cancel</button>
+            <button type="button" className="mini-btn" onClick={() => { setEditing(false); setName(profile.orgName); setPhone(profile.phone); setMsg({}) }}>Cancel</button>
             <button className="mini-btn mini-btn--solid">Save</button>
           </div>
         </form>
       ) : (
         <dl className="facts">
-          <dt>Organisation</dt><dd>{profile.orgName} <button className="link-btn" onClick={() => setEditing(true)}>Change</button></dd>
+          <dt>Name</dt><dd>{profile.orgName}</dd>
           <dt>Email</dt><dd>{profile.email}</dd>
+          <dt>Phone</dt><dd>{profile.phone || 'Not added yet'}</dd>
           <dt>Status</dt><dd><span className="chip chip--live">Approved</span>{profile.role === 'admin' && <span className="chip chip--tcq">Admin</span>}</dd>
         </dl>
       )}
+      {!editing && <button className="mini-btn card-edit" onClick={() => { setEditing(true); setMsg({}) }}>Edit details</button>}
       <Notice kind="ok">{msg.ok}</Notice>
       <Notice kind="error">{msg.error}</Notice>
     </section>

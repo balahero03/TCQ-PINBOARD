@@ -22,15 +22,12 @@ const fromRow = (r) => ({
   isTcq: r.is_tcq,
   title: r.title,
   date: r.event_date,
-  time: r.event_time ?? '',
   area: r.area,
-  venue: r.venue ?? '',
-  category: r.category,
-  wing: r.wing ?? '',
   bookingUrl: r.booking_url ?? '',
-  description: r.description ?? '',
+  postedAs: r.posted_as ?? '',
   posterPath: r.poster_path,
-  poster: { src: posterSrc(r.poster_path), w: r.poster_w, h: r.poster_h },
+  thumbPath: r.thumb_path ?? null,
+  poster: { src: posterSrc(r.poster_path), thumb: posterSrc(r.thumb_path ?? r.poster_path), w: r.poster_w, h: r.poster_h },
   status: r.status,
   takedownReason: r.takedown_reason ?? '',
   views: r.views,
@@ -42,19 +39,16 @@ const fromRow = (r) => ({
 const toRow = (e) => ({
   title: e.title.trim(),
   event_date: e.date,
-  event_time: e.time.trim() || null,
   area: e.area,
-  venue: e.venue.trim() || null,
-  category: e.category,
-  wing: e.wing || null,
   booking_url: e.bookingUrl.trim() || null,
-  description: e.description.trim() || null,
+  posted_as: e.postedAs || null,
 })
 
 const fromOrganiser = (r) => ({
   id: r.id,
   orgName: r.org_name,
   email: r.email,
+  phone: r.phone ?? '',
   status: r.status,
   role: r.role,
   isTcq: r.is_tcq,
@@ -69,14 +63,26 @@ async function uid() {
   return data.session.user.id
 }
 
-async function upload(image) {
-  const ext = image.blob.type === 'image/webp' ? 'webp' : 'jpg'
+async function put(blob) {
+  const ext = blob.type === 'image/webp' ? 'webp' : 'jpg'
   const path = `${await uid()}/${crypto.randomUUID()}.${ext}`
-  must(await sb.storage.from(BUCKET).upload(path, image.blob, { contentType: image.blob.type, cacheControl: '31536000' }))
+  must(await sb.storage.from(BUCKET).upload(path, blob, { contentType: blob.type, cacheControl: '31536000' }))
   return path
 }
 
-const removeFile = (path) => sb.storage.from(BUCKET).remove([path]).catch(() => {})
+// Uploads the poster and its small copy; returns the matching columns.
+async function upload(image) {
+  const poster_path = await put(image.blob)
+  try {
+    const thumb_path = image.thumb ? await put(image.thumb) : null
+    return { poster_path, thumb_path, poster_w: image.w, poster_h: image.h }
+  } catch (e) {
+    await removeFiles(poster_path)
+    throw e
+  }
+}
+
+const removeFiles = (...paths) => sb.storage.from(BUCKET).remove(paths.filter(Boolean)).catch(() => {})
 
 const redirect = (path) => `${window.location.origin}${path}`
 
@@ -92,11 +98,11 @@ export default {
     return () => data.subscription.unsubscribe()
   },
 
-  async signUp({ orgName, email, password }) {
+  async signUp({ orgName, email, phone, password }) {
     const data = must(await sb.auth.signUp({
       email,
       password,
-      options: { data: { org_name: orgName, accepted_rules: 'true' }, emailRedirectTo: redirect('/login?confirmed=1') },
+      options: { data: { org_name: orgName, phone, accepted_rules: 'true' }, emailRedirectTo: redirect('/login?confirmed=1') },
     }))
     // Accounts start pending, so don't keep a session even if email confirmation is off.
     if (data.session) await sb.auth.signOut()
@@ -131,8 +137,8 @@ export default {
     return row && fromOrganiser(row)
   },
 
-  async updateOrgName(orgName) {
-    must(await sb.from('organisers').update({ org_name: orgName.trim() }).eq('id', await uid()))
+  async updateAccount({ orgName, phone }) {
+    must(await sb.from('organisers').update({ org_name: orgName, phone }).eq('id', await uid()))
   },
 
   // ── Board ─────────────────────────────────────────────────────────────────
@@ -143,6 +149,12 @@ export default {
     return rows.map(fromRow)
   },
 
+  // { id, name, pins }, or null. The board works without it.
+  async topContributor() {
+    const { data } = await sb.rpc('top_contributor').maybeSingle()
+    return data ?? null
+  },
+
   recordView(id) {
     return sb.rpc('record_view', { event_id: id }).then(() => {}, () => {})
   },
@@ -151,7 +163,7 @@ export default {
     return sb.rpc('record_click', { event_id: id }).then(() => {}, () => {})
   },
 
-  // ── Organisers ────────────────────────────────────────────────────────────
+  // ── Contributors ───────────────────────────────────────────────────────────────
   async listMine() {
     const rows = must(await sb.from('events').select('*').eq('organiser_id', await uid())
       .order('event_date', { ascending: false }))
@@ -164,37 +176,30 @@ export default {
   },
 
   async createEvent(fields, image) {
-    const path = await upload(image)
-    const { data, error } = await sb.from('events')
-      .insert({ ...toRow(fields), poster_path: path, poster_w: image.w, poster_h: image.h })
-      .select().single()
+    const files = await upload(image)
+    const { data, error } = await sb.from('events').insert({ ...toRow(fields), ...files }).select().single()
     if (error) {
-      await removeFile(path)
+      await removeFiles(files.poster_path, files.thumb_path)
       throw new Error(friendly(error))
     }
     return fromRow(data)
   },
 
   async updateEvent(event, fields, image) {
-    const patch = toRow(fields)
-    let path = null
-    if (image) {
-      path = await upload(image)
-      Object.assign(patch, { poster_path: path, poster_w: image.w, poster_h: image.h })
-    }
-    const { data, error } = await sb.from('events').update(patch).eq('id', event.id).select().maybeSingle()
+    const files = image ? await upload(image) : null
+    const { data, error } = await sb.from('events').update({ ...toRow(fields), ...files }).eq('id', event.id).select().maybeSingle()
     if (error || !data) {
-      if (path) await removeFile(path)
+      if (files) await removeFiles(files.poster_path, files.thumb_path)
       throw new Error(error ? friendly(error) : 'That event could not be saved. It may be in the past, or your account may no longer be approved.')
     }
-    if (path) await removeFile(event.posterPath)
+    if (files) await removeFiles(event.posterPath, event.thumbPath)
     return fromRow(data)
   },
 
   async deleteEvent(event) {
     const rows = must(await sb.from('events').delete().eq('id', event.id).select('id'))
     if (!rows.length) throw new Error('That event could not be deleted.')
-    await removeFile(event.posterPath)
+    await removeFiles(event.posterPath, event.thumbPath)
   },
 
   // ── Admin ─────────────────────────────────────────────────────────────────
