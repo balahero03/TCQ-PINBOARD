@@ -153,7 +153,7 @@ body {
     repeating-linear-gradient(transparent 0 1.45rem, rgba(56, 37, 37, 0.1) 1.45rem calc(1.45rem + 1px)),
     var(--cream-light);
   background-position: 0 0, 0 0.95rem, 0 0;
-  --note-tilt: 1.8deg;
+  --note-tilt: 3deg;
   transform: rotate(var(--note-tilt));
   box-shadow: var(--shadow-paper);
   animation: note-in 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) 0.5s backwards;
@@ -461,19 +461,43 @@ body {
   gap: clamp(1.4rem, 2.4vw, 2.4rem);
   align-items: start;
 }
-/* Overlapping: cards are a little wider than their column, and each is stuck
-   over the bottom edge of the one above. The caption keeps blank paper at its
-   edges, so what gets covered is never the title or date. */
+/* Overlapping: posters differ in size, tilt and place (see lib/look.js), some
+   over the one above and some tucked under it. */
+/* A poster's average share of its column, set per range so posters grow evenly
+   as the number of columns (columnsFor in Board.jsx) changes. */
+.pb-cols { --size: 1; }
+@media (min-width: 1200px) {
+  .pb-cols { --size: 1.01; }
+}
+@media (min-width: 1360px) { .pb-cols { --size: 1.055; } }
+@media (min-width: 1600px) { .pb-cols { --size: 0.905; } }
+@media (min-width: 1860px) { .pb-cols { --size: 0.95; } }
+.pb-today .pin-wrap { width: calc(100% * var(--size)); }
 .pb-cols--messy { gap: 0.5rem; }
 .pb-cols--messy .pb-col { gap: 0; }
-.pb-cols--messy .pin-wrap { width: calc(100% * var(--w)); margin-left: var(--x); z-index: var(--order); }
+.pb-cols--messy .pin-wrap { width: calc(100% * var(--w) * var(--size)); margin-left: calc(50% - 50% * var(--w) * var(--size) + 100% * var(--x)); z-index: var(--z); }
+.pb-cols--messy .pin-wrap:first-child { margin-top: calc(var(--drop) * var(--stagger)); }
+.pb-cols--messy { --stagger: 5.5rem; }
+.pb-today { --stagger: 2.2rem; }
+.pb-today .pin-wrap:first-child { margin-top: calc(var(--drop) * var(--stagger)); }
+/* The part under the card above is hidden, so the sticker moves below it. */
+.pb-cols--messy .is-tucked .stk { top: calc(12px - var(--lap)); }
 .pb-cols--messy .pin-wrap + .pin-wrap { margin-top: var(--lap); }
 .pb-cols--messy .welcome + .pin-wrap { margin-top: 1.8rem; }
-.pb-cols--messy .pin-body { padding: 0.9rem 1.7rem 3.2rem; }
+.pb-cols .stk { top: -10px; right: -9px; width: 34px; height: 34px; font-size: 1.1rem; }
+.pb-cols .att-tape--top { top: -9px; width: 66px; height: 18px; }
+.pb-cols .att-pin:not(.welcome-pin) { width: 17px; height: 17px; }
+.pb-cols--messy .is-tucked .att-pin--top { top: calc(5px - var(--lap)); }
+.pb-cols .att-clip { width: 13px; height: 38px; }
+.pb-cols .welcome { padding: 1.7rem 0.8rem 0.7rem 1.6rem; }
+.pb-cols .welcome h2 { font-size: 1.1rem; margin-bottom: 0.4rem; }
+.pb-cols .welcome p { font-size: 0.76rem; line-height: 1.15rem; }
+.pb-cols .welcome-sign { margin-top: 0.1rem; font-size: 0.88rem; }
+.pb-board > .welcome { max-width: 420px; margin: 0 auto 1.8rem; }
 .pb-cols--messy .att-clip { top: -9px; }
-.pb-cols--messy .att-tape--tl, .pb-cols--messy .att-tape--tr { width: 58px; height: 20px; }
-.pb-cols--messy .att-tape--tl { left: -18px; }
-.pb-cols--messy .att-tape--tr { right: -18px; }
+.pb-cols .att-tape--tl, .pb-cols .att-tape--tr { width: 46px; height: 16px; }
+.pb-cols--messy .att-tape--tl { top: 2px; left: -13px; }
+.pb-cols--messy .att-tape--tr { top: 2px; right: -13px; }
 
 /* Today's events: their own space at the top of the board. */
 .pb-today {
@@ -517,22 +541,20 @@ body {
 .pb-empty .outline-btn { padding: 0.5rem 1.2rem; font-size: 0.7rem; }
 
 /* ── Pin cards ──────────────────────────────────────────────────────────── */
-/* The wrap carries tilt, shadow and attachments; the card itself is the paper. */
+/* The wrap carries tilt and attachments. */
 .pin-wrap {
   position: relative;
   transform: rotate(var(--tilt));
-  border-radius: 2px;
-  box-shadow: var(--shadow-paper);
-  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s;
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
   animation: pin-in 0.5s ease-out backwards;
 }
 /* Only where there's a real pointer: on touch, hover sticks after a tap. */
 @media (hover: hover) {
   .pin-wrap:hover {
     transform: rotate(0deg) translateY(-5px);
-    box-shadow: 0 4px 8px rgba(20, 10, 8, 0.3), 0 20px 40px rgba(20, 10, 8, 0.3);
     z-index: 9999;
   }
+  .pin-wrap:hover .pin-img { box-shadow: 0 4px 8px rgba(20, 10, 8, 0.3), 0 20px 40px rgba(20, 10, 8, 0.3); }
 }
 .pb-cols .pin-wrap:hover, .pb-cols .pin-wrap:focus-within { z-index: 9999; }
 @keyframes pin-in {
@@ -545,62 +567,23 @@ body {
   flex-direction: column;
   width: 100%;
   border: none;
-  border-radius: 2px;
-  background: var(--white);
+  background: none;
   color: var(--brown);
   text-align: left;
   cursor: pointer;
 }
 .pin:focus-visible { outline: 2px solid var(--orange); outline-offset: 4px; }
 
-/* Photos: a print with a white border and a caption strip */
-.pin--photo { padding: 9px 9px 0; }
-.pin-img { width: 100%; height: auto; object-fit: cover; background: var(--cream-dark); }
+/* The poster itself is the sheet on the board: no frame, no text. */
+.pin-img { width: 100%; height: auto; object-fit: cover; background: var(--cream-dark); border-radius: 1px; box-shadow: var(--shadow-paper); transition: box-shadow 0.35s; }
 
-.pin-body { min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 0.35rem; padding: 0.9rem 0.4rem 1rem; }
-.pin--note .pin-body, .pin--link .pin-body { padding: 1rem 1.2rem 1.2rem; }
+/* The small line above a title in the pop-up. */
 .pin-board {
   font-size: 0.66rem;
   font-weight: 700;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--orange-deep);
-}
-.pin-title { font-size: 1.05rem; font-weight: 700; line-height: 1.25; }
-.pin-when { font-size: 0.76rem; font-weight: 600; opacity: 0.65; }
-.pin-text { font-size: var(--fs-body-sm); line-height: 1.5; opacity: 0.8; }
-.pin-host { display: flex; align-items: center; gap: 0.7rem; margin-top: 0.5rem; font-size: 0.8rem; font-weight: 600; }
-.pin-host .dot-line { width: 1.4rem; }
-
-/* Notes: a square sticky note with a folded bottom corner */
-.pin--note {
-  position: relative;
-  min-height: 12rem;
-  padding-top: 1.4rem;
-  background: var(--note);
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 26px), calc(100% - 26px) 100%, 0 100%);
-}
-.pin--note::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 26px;
-  height: 26px;
-  background: linear-gradient(315deg, transparent 50%, color-mix(in srgb, var(--note) 78%, var(--brown)) 50%);
-}
-.pin--note .pin-board { color: color-mix(in srgb, var(--orange-deep) 85%, var(--brown)); }
-.pin--note .pin-title { font-family: 'Newsreader', serif; font-style: italic; font-weight: 400; font-size: 1.55rem; line-height: 1.15; }
-.pin--note .pin-text { font-size: var(--fs-body); opacity: 0.85; }
-
-/* Links: a ruled index card with an orange top rule */
-.pin--link {
-  padding-top: 0.3rem;
-  border-top: 5px solid var(--orange);
-  background:
-    repeating-linear-gradient(transparent 0 1.5rem, rgba(56, 37, 37, 0.09) 1.5rem calc(1.5rem + 1px)),
-    var(--cream-light);
-  background-position: 0 1.2rem;
 }
 
 /* ── Attachments: push pins, tape, a paper clip ─────────────────────────── */
@@ -614,10 +597,33 @@ body {
   box-shadow: 2px 4px 4px rgba(15, 8, 6, 0.45);
   --pin-c: var(--orange); --pin-l: #f8dccb; --pin-d: #8a4a2c;
 }
+.att-pin--orange { --pin-c: var(--orange); --pin-l: #f8dccb; --pin-d: #8a4a2c; }
+.att-pin--tangerine { --pin-c: #f58634; --pin-l: #ffdcb8; --pin-d: #a84d10; }
 .att-pin--cream  { --pin-c: var(--cream-dark); --pin-l: #ffffff; --pin-d: #b3a184; }
-.att-pin--maroon { --pin-c: #5a3b37; --pin-l: #9c7a72; --pin-d: #1e1111; }
-.att-pin--white  { --pin-c: #f4f1ec; --pin-l: #ffffff; --pin-d: #b9b2a8; }
-.att-pin--top { top: -4px; left: 50%; transform: translateX(-50%); }
+.att-pin--red    { --pin-c: #e0453a; --pin-l: #ffc4ba; --pin-d: #8f1f1b; }
+.att-pin--yellow { --pin-c: #f6c02f; --pin-l: #fff0b8; --pin-d: #b07a0c; }
+.att-pin--teal   { --pin-c: #1fa89b; --pin-l: #b4f0e6; --pin-d: #0d6159; }
+.att-pin--blue   { --pin-c: #3d7fe0; --pin-l: #c6defd; --pin-d: #1d458c; }
+.att-pin--green  { --pin-c: #6cb544; --pin-l: #d8f3c2; --pin-d: #3a6f1f; }
+.att-pin--pink   { --pin-c: #f0709f; --pin-l: #ffd6e4; --pin-d: #a83562; }
+.att-pin--purple { --pin-c: #9166d6; --pin-l: #e0d0fb; --pin-d: #523188; }
+
+/* The drawn pins: push pin, flag, star, heart, flower, cat, button. */
+.att-pic { position: absolute; z-index: 3; width: 40px; height: 40px; overflow: visible; pointer-events: none; }
+.pic-main   { fill: var(--pin-c); }
+.pic-dark   { fill: var(--pin-d); }
+.pic-light  { fill: var(--pin-l); }
+.pic-middle { fill: #fff3cf; stroke: var(--pin-d); stroke-width: 1; }
+.pic-shadow { fill: rgba(15, 8, 6, 0.32); }
+.pic-shine, .pic-ink, .pic-needle, .pic-rim, .pic-holes { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.pic-shine  { stroke: var(--pin-l); stroke-width: 2; }
+.pic-ink    { stroke: #2e1c1c; stroke-width: 1.5; }
+.pic-needle { stroke: #d9d4cb; stroke-width: 1.6; }
+.pic-rim    { stroke: var(--pin-d); stroke-width: 1.2; }
+.pic-holes  { stroke: var(--pin-d); stroke-width: 2.8; }
+
+.att-pin--top { top: -4px; left: var(--at, 50%); transform: translateX(-50%) rotate(var(--turn, 0deg)); }
+.att-pic.att-pin--top { top: -15px; }
 .att-pin--tl  { top: 8px; left: 10px; }
 .att-pin--tr  { top: 8px; right: 10px; }
 
@@ -633,6 +639,8 @@ body {
 .att-tape--tl  { top: -6px; left: -22px; width: 76px; transform: rotate(-38deg); }
 .att-tape--tr  { top: -6px; right: -22px; width: 76px; transform: rotate(38deg); background-color: rgba(213, 143, 107, 0.62); }
 
+.att-tape--washi { background: repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.38) 0 5px, transparent 5px 11px), var(--pin-c); opacity: 0.92; }
+
 .att-clip {
   position: absolute;
   z-index: 3;
@@ -641,12 +649,12 @@ body {
   width: 17px;
   height: 50px;
   fill: none;
-  stroke: #e8e2d8;
+  stroke: var(--pin-c, #e8e2d8);
   stroke-width: 2.4;
   stroke-linecap: round;
 }
 
-/* ── Stickers: small round badges slapped on a corner ───────────────────── */
+/* ── The top contributor's star ─────────────────────────────────────────── */
 .stk {
   position: absolute;
   z-index: 4;
@@ -657,18 +665,12 @@ body {
   width: 46px;
   height: 46px;
   border-radius: 50%;
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  background: var(--cream-light);
+  color: var(--orange-deep);
   transform: rotate(14deg);
   box-shadow: 0 2px 3px rgba(15, 8, 6, 0.35);
   pointer-events: none;
 }
-.stk--new      { background: var(--orange); color: var(--maroon); }
-.stk--star     { background: var(--cream-light); color: var(--orange-deep); font-size: 1.35rem; }
-.stk--question { background: var(--brown); color: var(--cream-light); font-family: 'Newsreader', serif; font-style: italic; font-weight: 400; font-size: 1.7rem; letter-spacing: 0; }
-.stk--tcq      { background: var(--white); color: var(--brown); border: 2px solid var(--orange); font-size: 0.62rem; }
 
 /* ── Pin modal ──────────────────────────────────────────────────────────── */
 .pm {
@@ -686,45 +688,25 @@ body {
 .pm-card {
   position: relative;
   display: flex;
-  width: min(1100px, 100%);
-  max-height: 100%;
-  border-radius: 6px;
-  overflow: hidden;
-  background: var(--cream-light);
+  align-items: center;
   color: var(--brown);
+  pointer-events: none;   /* a click between the papers closes, like the rest of the backdrop */
   animation: fade 0.3s ease-out;   /* a transform here would carry the fixed close button with it */
 }
 @keyframes pm-in { from { opacity: 0; transform: translateY(12px); } }
-.pm-card--note, .pm-card--link { width: min(560px, 100%); }
-.pm-card--note { background: var(--note); }
-
-.pm-media {
-  flex: 1.5;
-  min-width: 0;
-  display: grid;
-  place-items: center;
-  background: var(--maroon);
-}
-.pm-media img { width: 100%; height: 100%; max-height: calc(100svh - 6rem); object-fit: contain; }
 
 .pm-info {
-  flex: 1;
-  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
-  padding: clamp(1.5rem, 3vw, 2.5rem);
-  overflow-y: auto;
   overflow-wrap: anywhere;
 }
-.pm-info h2 { font-size: clamp(1.6rem, 2.6vw, 2.2rem); line-height: 1.1; }
-.pm-card--note .pm-info h2 { font-family: 'Newsreader', serif; font-style: italic; font-weight: 400; }
 .pm-facts { display: grid; grid-template-columns: auto 1fr; gap: 0.35rem 1rem; font-size: 0.92rem; }
+.pm-facts dd { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
 .pm-facts dt { padding-top: 0.2rem; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--orange-deep); }
 .pm-host { font-size: 0.76rem; opacity: 0.6; }
 .pm-actions a.fp-show { text-decoration: none; display: inline-flex; align-items: center; }
 .pm-info p { font-size: var(--fs-body); line-height: 1.6; opacity: 0.85; }
-.pm-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: auto; padding-top: 1rem; color: var(--brown); }
+.pm-actions { display: flex; gap: 0.6rem; padding-top: 0.5rem; }
 
 .pm-close {
   position: fixed;   /* in the margin, so it never covers the details as they scroll */
@@ -760,6 +742,68 @@ body {
 .pm-nav .dot-line { width: 1.3rem; }
 .pm-nav--prev { left: 1rem; }
 .pm-nav--next { right: 1rem; }
+
+/* No panel: the poster is pinned up large, with a slip of lined paper tucked
+   against it that is only as tall as what it says, and the date on a tear-off
+   calendar leaf. Side by side here; phones stack them, further down. */
+.pm-media, .pm-info, .pm-close { pointer-events: auto; }
+.pm-media { position: relative; flex: none; transform: rotate(-1.2deg); }
+.pm-media img {
+  /* As big as fits: within the screen's height, and leaving room for the note. */
+  width: min(100vw - 34rem, 860px, (100vh - 6.5rem) * var(--ratio));
+  border-radius: 2px;
+  box-shadow: 0 4px 8px rgba(10, 5, 4, 0.4), 0 24px 60px rgba(10, 5, 4, 0.5);
+}
+.pm-pin { display: block; top: 10px; left: 50%; width: 24px; height: 24px; transform: translateX(-50%); }
+.att-pic.pm-pin { top: -8px; width: 52px; height: 52px; }
+
+.pm-info {
+  position: relative;
+  flex: none;
+  width: 21.5rem;
+  margin-left: -0.9rem;
+  gap: 0.8rem;
+  padding: 2.6rem 1.6rem 1.6rem 2.9rem;
+  background:
+    linear-gradient(90deg, transparent 1.9rem, rgba(213, 143, 107, 0.55) 1.9rem calc(1.9rem + 1.5px), transparent 0),
+    repeating-linear-gradient(transparent 0 1.7rem, rgba(56, 37, 37, 0.09) 1.7rem calc(1.7rem + 1px)),
+    var(--cream-light);
+  box-shadow: 0 3px 6px rgba(10, 5, 4, 0.35), 0 16px 40px rgba(10, 5, 4, 0.4);
+  transform: rotate(1.6deg);
+}
+.pm-tape { display: block; top: 1.5rem; left: -2.6rem; width: 86px; height: 24px; transform: rotate(-5deg); }
+.pm-info .pin-board { padding-right: 6.5rem; }
+.pm-info h2 { min-height: 2.8rem; font-family: 'Newsreader', serif; font-style: italic; font-weight: 400; font-size: 2rem; line-height: 1.1; }
+.pm-info h2.is-long { font-size: 1.45rem; line-height: 1.2; }
+.pm-info h2::before { content: ''; float: right; width: 6.2rem; height: 2.8rem; }   /* the title flows round the leaf */
+.pm-actions > * { padding-left: 1.1rem; padding-right: 1.1rem; letter-spacing: 0.08em; white-space: nowrap; }
+
+.leaf {
+  position: absolute;
+  top: -1.4rem;
+  right: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  width: 6.2rem;
+  border-radius: 3px;
+  background: var(--white);
+  color: var(--brown);
+  text-align: center;
+  transform: rotate(3.5deg);
+  box-shadow: 0 3px 0 -1px #e9dfcd, 0 5px 0 -2px #d8ccb6, 0 6px 12px rgba(10, 5, 4, 0.35);   /* the leaves beneath */
+}
+.leaf-weekday {
+  padding: 0.35rem 0 0.3rem;
+  border-radius: 3px 3px 0 0;
+  background: var(--orange-deep);
+  color: var(--cream-light);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.leaf-day { padding-top: 0.35rem; font-family: 'Newsreader', serif; font-size: 3rem; line-height: 1; }
+.leaf-month { padding-bottom: 0.55rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; }
 
 /* ── Smaller screens ────────────────────────────────────────────────────── */
 /* Tablets and phones: logo and buttons share a row, the title gets its own. */
@@ -838,23 +882,21 @@ body {
   .hero-sub { margin-top: 0.6rem; font-size: 0.56rem; }
 
   .corner a { font-size: 0.95rem; }
-  .pb-board { padding: 1.5rem 12vw 9rem; }
-  .pb-board > .welcome { margin-bottom: 1.8rem; }
+  .pb-board { padding: 1.5rem 5vw 9rem; }
   .pb-col { gap: 1.6rem; }
-  .pb-today { margin: 0 -5vw 1.8rem; padding: 1.1rem 5vw 1.6rem; }
+  .pb-today { margin: 0 -3vw 1.8rem; padding: 1.1rem 3vw 1.6rem; }
+  .pb-today .pb-cols { gap: 0.9rem; }
   .pb-label { margin-bottom: 1.2rem; }
   .welcome { --note-tilt: 1deg; padding: 1.5rem 1rem 0.7rem 1.8rem; }
   .welcome h2 { font-size: 1.1rem; margin-bottom: 0.3rem; }
   .welcome p { font-size: 0.78rem; line-height: 1.2rem; }
   .welcome-sign { margin-top: 0; font-size: 0.88rem; }
   .welcome-pin { top: 6px; width: 14px; height: 14px; }
-  .pin--photo { padding: 7px 7px 0; }
-  .pin-body { gap: 0.2rem; padding: 0.6rem 0.35rem 0.75rem; }
-  .pb-cols--messy .pin-body { padding: 0.7rem 1.3rem 2.9rem; }
-  .pin-board { font-size: 0.6rem; }
-  .pin-title { font-size: 0.95rem; }
-  .pin-when { font-size: 0.72rem; }
+  .pb-cols--messy { --stagger: 3rem; }
   .att-tape--top { top: -10px; width: 72px; height: 20px; }
+  .att-pic { width: 30px; height: 30px; }
+  .att-pic.att-pin--top { top: -11px; }
+  .pb-cols .att-pin:not(.welcome-pin) { width: 14px; height: 14px; }
 }
 
 /* The count sits on the button's corner, so turning a filter on can't push
@@ -872,37 +914,45 @@ body {
   .seg-btn { gap: 0.25rem; font-size: 0.74rem; }
 }
 
-/* Upright phones and tablets: the event is one scrolling sheet, poster on top,
-   with the arrows and close button in a bar above it. */
-@media (max-width: 1000px) and (orientation: portrait) {
-  .pm { padding: 3.75rem 0 0; place-items: end center; }
+/* Upright phones and tablets, and narrow windows: the note hangs under the
+   poster, with the arrows and close button in a bar above. */
+@media (max-width: 1000px) and (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
+  .pm { padding: 3.75rem 0 0; }
   .pm-card {
     flex-direction: column;
-    width: min(680px, 100%);
+    width: 100%;
     max-height: 100%;
-    border-radius: 14px 14px 0 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
+    padding: 1rem 0 calc(1.5rem + env(safe-area-inset-bottom));
+    overflow: hidden auto;
   }
-  .pm-media, .pm-info { flex: none; }
-  .pm-media img { height: auto; max-height: 58vh; max-height: 58svh; }
-  .pm-info { overflow: visible; padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+  /* Leaves room for the note, but on short screens the poster stays readable and the pop-up scrolls. */
+  .pm-media img { width: min(100vw - 3rem, 34rem, max(100vh - 22rem, 50vh) * var(--ratio)); width: min(100vw - 3rem, 34rem, max(100svh - 22rem, 50svh) * var(--ratio)); }
+  .pm-info { width: min(100vw - 3rem, 23rem); margin: -0.4rem 0 0; padding: 1.7rem 1.2rem 1.3rem 2.7rem; transform: rotate(1deg); }
+  .pm-info h2 { font-size: 1.75rem; }
+  .pm-info h2.is-long { font-size: 1.35rem; }
+  .pm-tape { top: -0.55rem; left: -0.35rem; width: 46px; height: 18px; transform: rotate(80deg); }   /* at the edge, clear of the poster's text */
+  .att-pic.pm-pin { top: -10px; width: 42px; height: 42px; }
+  .leaf { top: -0.5rem; right: 0.9rem; }
   .pm-close, .pm-nav { position: fixed; top: 0.5rem; width: 2.75rem; height: 2.75rem; transform: none; }
   .pm-nav--next { right: auto; left: 4.4rem; }
 }
 
 /* Phones on their side: very little height, so use all of it. */
 @media (orientation: landscape) and (max-height: 500px) {
-  .pm { padding: 0.5rem 4rem; }
+  .pm { padding: 1rem 4rem; place-items: safe center; overflow-y: auto; }
   .pm-nav { width: 2.75rem; height: 2.75rem; }
   .pm-nav--prev { left: 0.6rem; }
   .pm-nav--next { right: 0.6rem; }
   .pm-close { top: 0.5rem; right: 0.6rem; }
   .hero-word { font-size: 2.2rem; }
-  .pm-media { flex: 1; }
-  .pm-media img { max-height: calc(100vh - 1rem); max-height: calc(100svh - 1rem); }
-  .pm-info { padding: 1.1rem 1.2rem; gap: 0.6rem; }
-  .pm-info h2 { font-size: 1.35rem; }
+  .pm-media img { width: min(100vw - 26rem, (100vh - 2.5rem) * var(--ratio)); }
+  .pm-info { width: 18.5rem; gap: 0.6rem; padding: 1.7rem 1.2rem 1.1rem 2.7rem; }
+  .pm-info h2 { font-size: 1.5rem; }
+  .pm-info h2.is-long { font-size: 1.2rem; }
+  .pm-actions > * { padding-left: 0.9rem; padding-right: 0.9rem; letter-spacing: 0.05em; }
+  .pm-tape { left: -1.2rem; width: 44px; height: 18px; }
+  .att-pic.pm-pin { width: 42px; height: 42px; }
+  .leaf { top: -0.6rem; right: 0.8rem; }
   .fp { top: auto; bottom: 0; max-height: calc(100vh - 0.5rem); max-height: calc(100svh - 0.5rem); }
   .cats svg { width: 34vw; }
 }

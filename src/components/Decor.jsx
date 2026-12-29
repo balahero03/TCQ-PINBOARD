@@ -71,32 +71,103 @@ export function CornerLinks() {
   )
 }
 
-// Things that hold a card to the board.
-export function Attachment({ kind, colour = 'orange' }) {
-  switch (kind) {
+// Pin heads, drawn in a 32 x 32 box. Colours come from the --pin-* variables of
+// the att-pin--<colour> class; the shadow is a dark copy of the shape, not a filter.
+const HEADS = {
+  star: 'M16 4 L19.5 11.6 L27.8 12.5 L21.6 18.1 L23.3 26.3 L16 22.1 L8.7 26.3 L10.4 18.1 L4.2 12.5 L12.5 11.6 Z',
+  heart: 'M16 27 C6 20 4 15 4.5 11 C5.2 5.5 12.5 4.5 16 10 C19.5 4.5 26.8 5.5 27.5 11 C28 15 26 20 16 27 Z',
+  flower: 'M16 10 a5 5 0 1 1 5.7 4.1 a5 5 0 1 1 -2.2 6.8 a5 5 0 1 1 -7 0 a5 5 0 1 1 -2.2 -6.8 A5 5 0 1 1 16 10 Z',
+  cat: 'M6 4.5 L12 8.6 Q16 7.4 20 8.6 L26 4.5 Q27.6 11 27 16.5 Q25.6 26 16 26 Q6.4 26 5 16.5 Q4.4 11 6 4.5 Z',
+  button: 'M16 5 a11 11 0 1 0 0.01 0 Z',
+}
+const DETAILS = {
+  star: <path className="pic-shine" d="M15 8.5 L12.8 13.4 L8.5 14" />,
+  heart: <path className="pic-shine" d="M8 13 Q8 9.4 11 9" />,
+  flower: <circle className="pic-middle" cx="16" cy="16.6" r="3.6" />,
+  cat: (
+    <>
+      <path className="pic-ink" d="M11.5 15 v1.6 M20.5 15 v1.6 M14.4 19.8 q0.8 1.3 1.6 0 q0.8 1.3 1.6 0 M8.4 19 l-5 -0.6 M8.6 21.2 l-4.6 1 M23.6 19 l5 -0.6 M23.4 21.2 l4.6 1" />
+      <path className="pic-shine" d="M9 9.8 L8.2 8.4" />
+    </>
+  ),
+  button: (
+    <>
+      <circle className="pic-rim" cx="16" cy="16" r="7.6" />
+      <path className="pic-holes" d="M13.6 13.6 h0.01 M18.4 13.6 h0.01 M13.6 18.4 h0.01 M18.4 18.4 h0.01" />
+    </>
+  ),
+}
+
+export function Pin({ kind, colour = 'orange', className = 'att-pin--top', style }) {
+  const tint = `att-pin--${colour} ${className}`
+  if (kind === 'push') {
+    return (
+      <svg className={`att-pic ${tint}`} style={style} viewBox="0 0 32 32" aria-hidden="true">
+        <path className="pic-shadow" d="M16 30 L23 20 a7 3.4 40 0 1 7 6 Z" />
+        <path className="pic-needle" d="M16 21 V30" />
+        <ellipse className="pic-dark" cx="16" cy="20.4" rx="8.4" ry="3.5" />
+        <ellipse className="pic-main" cx="16" cy="19.2" rx="8.4" ry="3.3" />
+        <path className="pic-dark" d="M11 6 Q13.6 12 12 18.8 Q16 21 20 18.8 Q18.4 12 21 6 Z" />
+        <path className="pic-main" d="M11 6 Q13.6 12 12 18.8 Q14.6 20.2 17 19.9 Q16 12 17.4 6 Z" />
+        <ellipse className="pic-dark" cx="16" cy="6.6" rx="7.6" ry="3.5" />
+        <ellipse className="pic-main" cx="16" cy="5.4" rx="7.6" ry="3.3" />
+        <ellipse className="pic-light" cx="13.8" cy="4.7" rx="3.4" ry="1.2" />
+      </svg>
+    )
+  }
+  if (kind === 'flag') {
+    return (
+      <svg className={`att-pic ${tint}`} style={style} viewBox="0 0 32 32" aria-hidden="true">
+        <path className="pic-shadow" d="M16 30 L21 12 Q26 10 32 14 L30 23 Q25 19 19.5 21 Z" />
+        <path className="pic-needle" d="M16 4 V30" />
+        <path className="pic-main" d="M16 5 Q21 2.4 24.4 5 T31.4 5.4 L28.6 10.2 L31 15.4 Q27 17 23.6 15 T16 15.6 Z" />
+        <path className="pic-shine" d="M18.4 7.2 Q20.6 6 22.6 6.8" />
+        <circle className="pic-dark" cx="16" cy="3.6" r="2.6" />
+      </svg>
+    )
+  }
+  if (HEADS[kind]) {
+    return (
+      <svg className={`att-pic ${tint}`} style={style} viewBox="0 0 32 32" aria-hidden="true">
+        <path className="pic-shadow" d={HEADS[kind]} transform="translate(2 4)" />
+        <path className="pic-dark" d={HEADS[kind]} transform="translate(0.4 1.5)" />
+        <path className="pic-main" d={HEADS[kind]} />
+        {DETAILS[kind]}
+      </svg>
+    )
+  }
+  return <span className={`att-pin ${tint}`} style={style} />
+}
+
+// Things that hold a card to the board. `look` and `pin`
+// come from lib/look.js. A card
+// tucked under another always gets a pin, set just below the one covering it.
+export function Attachment({ look, pin, tucked }) {
+  const { kind, colour, colour2 } = pin
+  switch (tucked ? 'pin' : look.attach) {
     case 'tape':
-      return <span className="att-tape att-tape--top" />
+      return <span className={`att-tape att-tape--top att-tape--washi att-pin--${colour}`} />
     case 'tapes':
       return (
         <>
-          <span className="att-tape att-tape--tl" />
-          <span className="att-tape att-tape--tr" />
+          <span className={`att-tape att-tape--tl att-tape--washi att-pin--${colour}`} />
+          <span className={`att-tape att-tape--tr att-tape--washi att-pin--${colour2}`} />
         </>
       )
     case 'clip':
       return (
-        <svg className="att-clip" viewBox="0 0 22 64" aria-hidden="true">
+        <svg className={`att-clip att-pin--${colour}`} viewBox="0 0 22 64" aria-hidden="true">
           <path d="M15 20 V48 a4 4 0 0 1 -8 0 V12 a7 7 0 0 1 14 0 V50 a10 10 0 0 1 -20 0 V22" />
         </svg>
       )
     case 'pins':
       return (
         <>
-          <span className={`att-pin att-pin--${colour} att-pin--tl`} />
-          <span className={`att-pin att-pin--${colour} att-pin--tr`} />
+          <Pin kind="ball" colour={colour} className="att-pin--tl" />
+          <Pin kind="ball" colour={colour2} className="att-pin--tr" />
         </>
       )
     default:
-      return <span className={`att-pin att-pin--${colour} att-pin--top`} />
+      return <Pin kind={kind} colour={colour} style={{ '--turn': `${look.turn}deg`, '--at': `${look.at}%` }} />
   }
 }

@@ -164,7 +164,6 @@ textarea.field-input { resize: vertical; min-height: 5.5rem; line-height: 1.5; }
 
 /* Status chips */
 .chip--top { background: var(--orange); color: var(--maroon); }
-.pm-facts .chip--top { margin-left: 0.5rem; }
 .dash-main .top-line { margin-bottom: 1rem; }
 .chip {
   display: inline-flex;
@@ -248,8 +247,6 @@ textarea.field-input { resize: vertical; min-height: 5.5rem; line-height: 1.5; }
 .ef-pinned {
   position: relative;
   width: min(100%, 300px);
-  padding: 8px 8px 22px;
-  background: var(--white);
   transform: rotate(-1.4deg);
   box-shadow: var(--shadow-paper);
   isolation: isolate;

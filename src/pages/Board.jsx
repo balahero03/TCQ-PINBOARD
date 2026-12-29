@@ -4,11 +4,11 @@ import { AREAS, tagOf } from '../constants.js'
 import { DEFAULT_FILTERS, SOURCES, WHEN, activeCount, matches } from '../filters.js'
 import { api, friendly, mode } from '../lib/api.js'
 import { canPost, useAuth } from '../lib/auth-context.js'
-import { formatDay, formatShort, monthKey, monthLabel, todayIst } from '../lib/dates.js'
+import { formatShort, leafParts, monthKey, monthLabel, todayIst } from '../lib/dates.js'
 import { Link } from '../lib/router.jsx'
 import { useOverlay } from '../lib/use-overlay.js'
-import { Attachment, Brand, Cats, CornerLinks, Title } from '../components/Decor.jsx'
-import { lookOf } from '../lib/look.js'
+import { Attachment, Brand, Cats, CornerLinks, Pin, Title } from '../components/Decor.jsx'
+import { lookOf, pinOf } from '../lib/look.js'
 
 const hostOf = (url) => {
   try { return new URL(url).hostname.replace(/^www\./, '') } catch { return url }
@@ -19,7 +19,7 @@ const subscribeResize = (cb) => {
   window.addEventListener('resize', cb)
   return () => window.removeEventListener('resize', cb)
 }
-const columnsFor = (w) => (w >= 1280 ? 4 : w >= 900 ? 3 : w >= 560 ? 2 : 1)
+const columnsFor = (w) => (w >= 1860 ? 6 : w >= 1360 ? 5 : w >= 1200 ? 4 : w >= 960 ? 4 : w >= 600 ? 3 : 2)
 const useColumns = () => useSyncExternalStore(subscribeResize, () => columnsFor(window.innerWidth), () => 3)
 
 // ── The open event lives in the URL hash so it can be shared ────────────────
@@ -41,25 +41,28 @@ const closeEvent = () => {
 
 // Place each card in the currently shortest column so the board reads
 // soonest-first left to right. The last column starts with the welcome note.
-const WELCOME_HEIGHT = 0.85
+const WELCOME_HEIGHT = 1.25
 // Cards show posters between 9:16 and 2:1; anything longer or wider is cropped
 // on the board (the pop-up shows it whole).
 const cardRatio = ({ w, h }) => Math.min(2, Math.max(9 / 16, w / h))
-const estimate = (ev) => 1 / cardRatio(ev.poster) + 0.45
+const estimate = (ev, width) => width / cardRatio(ev.poster)
 function distribute(events, count, withWelcome) {
   const cols = Array.from({ length: count }, () => ({ h: 0, items: [] }))
   if (withWelcome) cols[count - 1].h = WELCOME_HEIGHT
-  events.forEach((ev, order) => {
+  events.forEach((ev) => {
+    const look = lookOf(ev.id)
     const col = cols.reduce((a, b) => (b.h < a.h ? b : a))
-    col.items.push({ ev, order })
-    col.h += estimate(ev)
+    // Each card goes just above or just below the previous one in the pile.
+    const above = col.items.at(-1)
+    col.items.push({ ev, look, z: above ? above.z + (look.over ? 1 : -1) : 1000, first: !above })
+    col.h += estimate(ev, look.width)
   })
   return cols.map((c) => c.items)
 }
 
 // Cards go up in batches as you scroll, so a long board opens quickly. Adding
 // to the end never moves a card that is already up.
-const BATCH = 24
+const BATCH = 36
 
 export default function Board() {
   const [events, setEvents] = useState(null)
@@ -76,7 +79,7 @@ export default function Board() {
   useEffect(() => {
     document.title = 'The Pinboard · The Curiosity Quotient'
     if (mode === 'none') return
-    api.listBoard().then(setEvents, (e) => setError(friendly(e)))
+    api.listBoard().then((evs) => setEvents(evs.map((ev, i) => ({ ...ev, pin: pinOf(i) }))), (e) => setError(friendly(e)))
     api.topContributor().then(setTop, () => {})
   }, [])
 
@@ -118,6 +121,7 @@ export default function Board() {
     return () => io.disconnect()
   }, [more, limit])
 
+  const roomy = columns >= 4   // with fewer columns the welcome note goes above them, not in one
   const welcome = useMemo(() => <Welcome postTo={postTo} top={top} />, [postTo, top])
   const loading = events === null && !error && mode !== 'none'
 
@@ -135,15 +139,15 @@ export default function Board() {
         <h1 className="sr-only">The Pinboard: upcoming events in Chennai</h1>
 
         <main className="pb-board" aria-busy={loading}>
-          {columns === 1 && welcome}
+          {!roomy && welcome}
           {todays.length > 0 && (
             <section className="pb-today" aria-labelledby="today-heading">
               <h2 className="pb-label" id="today-heading">Happening today</h2>
-              <Columns events={todays} count={columns} welcome={columns > 1 ? welcome : null} topId={top?.id} />
+              <Columns events={todays} count={columns} welcome={roomy ? welcome : null} topId={top?.id} />
             </section>
           )}
           {todays.length > 0 && later.length > 0 && <h2 className="pb-label pb-label--plain">Coming up</h2>}
-          <Columns messy events={upNext} count={columns} welcome={columns > 1 && todays.length === 0 ? welcome : null} topId={top?.id} />
+          <Columns messy events={upNext} count={columns} welcome={roomy && todays.length === 0 ? welcome : null} topId={top?.id} />
           {loading && <p className="pb-empty pb-empty--quiet">Pinning up the board…</p>}
           {(error || mode === 'none') && (
             <div className="pb-empty">
@@ -204,7 +208,9 @@ function Columns({ events, count, welcome, messy = false, topId }) {
       {cols.map((col, i) => (
         <div className="pb-col" key={i}>
           {i === count - 1 && welcome}
-          {col.map(({ ev, order }) => <EventCard key={ev.id} ev={ev} order={order} isTop={ev.organiserId === topId} />)}
+          {col.map(({ ev, look, z, first }) => (
+            <EventCard key={ev.id} ev={ev} look={look} z={z} first={first} isTop={ev.organiserId === topId} />
+          ))}
         </div>
       ))}
     </div>
@@ -227,30 +233,24 @@ function Welcome({ postTo, top }) {
   )
 }
 
-const STICKERS = { star: '★', tcq: 'TCQ' }
-
-const EventCard = memo(function EventCard({ ev, order, isTop }) {
-  const look = lookOf(ev.id)
-  const sticker = isTop ? 'star' : ev.isTcq ? 'tcq' : null
+const EventCard = memo(function EventCard({ ev, look, z, first, isTop }) {
   const style = {
-    '--tilt': `${look.tilt}deg`,
+    // Tall posters swing further for the same tilt, so they get a little less.
+    '--tilt': `${look.tilt * Math.min(1, cardRatio(ev.poster) * 1.1)}deg`,
     '--w': look.width,
-    '--x': `${((1 - look.width) / 2 + look.shift) * 100}%`,
+    '--x': look.shift,
     '--lap': `${-look.lap}px`,
-    '--order': order + 1,
+    '--drop': look.drop,
+    '--z': z,
   }
+  const tucked = !first && !look.over
   return (
-    <div className={`pin-wrap pin-wrap--${look.attach}`} style={style}>
-      <button className="pin pin--photo" onClick={() => openEvent(ev.id)} aria-label={`Open event: ${ev.title}`}>
+    <div className={`pin-wrap${tucked ? ' is-tucked' : ''}`} style={style}>
+      <button className="pin" onClick={() => openEvent(ev.id)} aria-label={`${ev.title}, ${formatShort(ev.date)}, ${ev.area}${isTop ? ', by the top contributor' : ''}`}>
         <img className="pin-img" src={ev.poster.thumb} width={ev.poster.w} height={ev.poster.h} style={{ aspectRatio: cardRatio(ev.poster) }} alt="" loading="lazy" decoding="async" />
-        <span className="pin-body">
-          <span className="pin-board">{tagOf(ev)}</span>
-          <span className="pin-title">{ev.title}</span>
-          <span className="pin-when">{formatShort(ev.date)} · {ev.area}</span>
-        </span>
       </button>
-      <Attachment kind={look.attach} colour={look.colour} />
-      {sticker && <span className={`stk stk--${sticker}`} aria-hidden="true">{STICKERS[sticker]}</span>}
+      <Attachment look={look} pin={ev.pin} tucked={tucked} />
+      {isTop && <span className="stk" aria-hidden="true">★</span>}
     </div>
   )
 })
@@ -266,6 +266,7 @@ function useCountView(id) {
 }
 
 function EventModal({ ev, isTop, onClose, onPrev, onNext }) {
+  const leaf = leafParts(ev.date)
   const [copied, setCopied] = useState(false)
   const layer = useRef(null)
   const card = useRef(null)
@@ -299,13 +300,19 @@ function EventModal({ ev, isTop, onClose, onPrev, onNext }) {
     <div className="pm" role="dialog" aria-modal="true" aria-label={ev.title} onClick={onClose} ref={layer} tabIndex={-1}>
       <div className="pm-card" ref={card} onClick={(e) => e.stopPropagation()}>
         <div className="pm-media">
-          <img src={ev.poster.src} width={ev.poster.w} height={ev.poster.h} alt={`Poster: ${ev.title}`} />
+          <img src={ev.poster.src} width={ev.poster.w} height={ev.poster.h} style={{ '--ratio': ev.poster.w / ev.poster.h }} alt={`Poster: ${ev.title}`} />
+          <Pin kind={ev.pin.kind} colour={ev.pin.colour} className="pm-pin" />
         </div>
         <div className="pm-info">
+          <span className="att-tape pm-tape" />
+          <time className="leaf" dateTime={ev.date}>
+            <span className="leaf-weekday">{leaf.weekday}</span>
+            <span className="leaf-day">{leaf.day}</span>
+            <span className="leaf-month">{leaf.month}</span>
+          </time>
           <span className="pin-board">{tagOf(ev)}</span>
-          <h2>{ev.title}</h2>
+          <h2 className={ev.title.length > 40 ? 'is-long' : undefined}>{ev.title}</h2>
           <dl className="pm-facts">
-            <dt>When</dt><dd>{formatDay(ev.date)}</dd>
             <dt>Where</dt><dd>{ev.area}</dd>
             <dt>Pinned by</dt><dd>{ev.orgName}{isTop && <span className="chip chip--top">★ Top contributor</span>}</dd>
           </dl>

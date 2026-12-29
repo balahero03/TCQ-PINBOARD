@@ -22,6 +22,12 @@ export const formatDay = (iso, opts = {}) =>
 
 export const formatShort = (iso) => formatDay(iso, { year: undefined })
 
+// The pieces printed on a tear-off calendar leaf.
+export const leafParts = (iso) => {
+  const part = (opts) => toUtc(iso).toLocaleDateString('en-IN', { timeZone: 'UTC', ...opts })
+  return { weekday: part({ weekday: 'long' }), day: part({ day: 'numeric' }), month: part({ month: 'short', year: 'numeric' }) }
+}
+
 export const monthKey = (iso) => iso.slice(0, 7)
 export const monthLabel = (key) =>
   toUtc(key + '-01').toLocaleDateString('en-IN', { timeZone: 'UTC', month: 'long', year: 'numeric' })

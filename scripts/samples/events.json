@@ -1,0 +1,17 @@
+[
+  {"file": "01-quiz-night", "title": "Quiz night", "area": "Royapettah", "inDays": 0, "w": 1080, "h": 1350},
+  {"file": "02-open-mic", "title": "Open mic evening", "area": "Adyar", "inDays": 0, "w": 1080, "h": 1080},
+  {"file": "03-stargazing", "title": "Stargazing by the sea", "area": "ECR", "inDays": 1, "w": 1080, "h": 1920},
+  {"file": "04-sketch-walk", "title": "Sunday sketch walk", "area": "Mylapore", "inDays": 2, "w": 1080, "h": 1350},
+  {"file": "05-film-club", "title": "Film club screening", "area": "Nungambakkam", "inDays": 3, "w": 1600, "h": 1000},
+  {"file": "06-pottery", "title": "Pottery for beginners", "area": "Besant Nagar", "inDays": 4, "w": 1080, "h": 1440},
+  {"file": "07-book-swap", "title": "Book swap", "area": "Anna Nagar", "inDays": 5, "w": 1080, "h": 1350},
+  {"file": "08-science-talk", "title": "Why is the sky blue?", "area": "Guindy", "inDays": 7, "w": 1080, "h": 1350},
+  {"file": "09-folk-music", "title": "Folk music evening", "area": "T. Nagar", "inDays": 9, "w": 1080, "h": 1440},
+  {"file": "10-board-games", "title": "Board game afternoon", "area": "Velachery", "inDays": 11, "w": 1080, "h": 1080},
+  {"file": "11-writing-circle", "title": "Writing circle", "area": "Alwarpet", "inDays": 14, "w": 1080, "h": 1350},
+  {"file": "12-heritage-walk", "title": "Heritage walk", "area": "George Town", "inDays": 18, "w": 1080, "h": 1440},
+  {"file": "13-photo-meetup", "title": "Street photo meetup", "area": "Triplicane", "inDays": 22, "w": 1600, "h": 1200},
+  {"file": "14-theatre-workshop", "title": "Theatre workshop", "area": "Egmore", "inDays": 27, "w": 1080, "h": 1350},
+  {"file": "15-online-debate", "title": "The big online debate", "area": "Online", "inDays": 33, "w": 1080, "h": 1350}
+]
