@@ -466,12 +466,10 @@ body {
 /* A poster's average share of its column, set per range so posters grow evenly
    as the number of columns (columnsFor in Board.jsx) changes. */
 .pb-cols { --size: 1; }
-@media (min-width: 1200px) {
-  .pb-cols { --size: 1.01; }
-}
-@media (min-width: 1360px) { .pb-cols { --size: 1.055; } }
-@media (min-width: 1600px) { .pb-cols { --size: 0.905; } }
-@media (min-width: 1860px) { .pb-cols { --size: 0.95; } }
+@media (min-width: 960px) { .pb-cols { --size: 0.88; } }
+@media (min-width: 1360px) { .pb-cols { --size: 0.985; } }
+@media (min-width: 1600px) { .pb-cols { --size: 0.88; } }
+@media (min-width: 1860px) { .pb-cols { --size: 0.93; } }
 .pb-today .pin-wrap { width: calc(100% * var(--size)); }
 .pb-cols--messy { gap: 0.5rem; }
 .pb-cols--messy .pb-col { gap: 0; }

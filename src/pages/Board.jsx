@@ -19,8 +19,10 @@ const subscribeResize = (cb) => {
   window.addEventListener('resize', cb)
   return () => window.removeEventListener('resize', cb)
 }
-const columnsFor = (w) => (w >= 1860 ? 6 : w >= 1360 ? 5 : w >= 1200 ? 4 : w >= 960 ? 4 : w >= 600 ? 3 : 2)
+const columnsFor = (w) => (w >= 1860 ? 5 : w >= 1360 ? 4 : w >= 600 ? 3 : 2)
 const useColumns = () => useSyncExternalStore(subscribeResize, () => columnsFor(window.innerWidth), () => 3)
+// Room for the welcome note in the last column; otherwise it goes above them all.
+const useRoomy = () => useSyncExternalStore(subscribeResize, () => window.innerWidth >= 960, () => true)
 
 // ── The open event lives in the URL hash so it can be shared ────────────────
 const subscribeHash = (cb) => {
@@ -121,7 +123,7 @@ export default function Board() {
     return () => io.disconnect()
   }, [more, limit])
 
-  const roomy = columns >= 4   // with fewer columns the welcome note goes above them, not in one
+  const roomy = useRoomy()
   const welcome = useMemo(() => <Welcome postTo={postTo} top={top} />, [postTo, top])
   const loading = events === null && !error && mode !== 'none'
 
