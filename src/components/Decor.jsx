@@ -1,6 +1,20 @@
 // Pieces of the cork-board look shared by every page.
 import { CAT_PATH } from '../cats.js'
 import { Link } from '../lib/router.jsx'
+import logoIcon from '../assets/brand/logo-icon-white.webp'
+import logoLockup from '../assets/brand/logo-lockup-white.webp'
+
+// Phones get the icon alone, so the header's buttons have room.
+export function Brand() {
+  return (
+    <a className="pb-brand" href="https://tcqindia.com" aria-label="The Curiosity Quotient home">
+      <picture>
+        <source media="(max-width: 560px)" srcSet={logoIcon} />
+        <img src={logoLockup} alt="The Curiosity Quotient" />
+      </picture>
+    </a>
+  )
+}
 
 // Each letter is a scrap of paper; the look cycles so neighbours never match.
 const LETTER_LOOKS = ['cream', 'orange', 'white', 'brown', 'cream-serif', 'orange-serif']

@@ -37,6 +37,9 @@
 .shell-wait { padding: 3rem 0; text-align: center; color: var(--cream-light); font-family: 'Newsreader', serif; font-style: italic; font-size: 1.3rem; }
 .paper .shell-wait, .card .shell-wait { color: var(--brown); }
 
+/* Long emails, links and names wrap instead of pushing the page sideways. */
+.paper, .card, .dialog { min-width: 0; overflow-wrap: anywhere; }
+
 /* A sheet of cream paper, pinned */
 .paper {
   position: relative;
@@ -86,12 +89,14 @@
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
+input[type='date'].field-input { min-width: 0; min-height: 2.9rem; -webkit-appearance: none; appearance: none; }
+select.field-input { text-overflow: ellipsis; }
 textarea.field-input { resize: vertical; min-height: 5.5rem; line-height: 1.5; }
 .field-input:focus { border-color: var(--orange); box-shadow: 0 0 0 3px color-mix(in srgb, var(--orange) 25%, transparent); }
 .field-input[aria-invalid='true'] { border-color: #b2432f; }
 .field-hint { font-size: 0.78rem; line-height: 1.45; opacity: 0.7; }
 .field-error { font-size: 0.8rem; font-weight: 600; color: #b2432f; }
-.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 
 .check { display: flex; align-items: flex-start; gap: 0.65rem; font-size: 0.88rem; line-height: 1.5; cursor: pointer; }
 .check input { flex-shrink: 0; width: 1.05rem; height: 1.05rem; margin-top: 0.15rem; accent-color: var(--brown); }
@@ -177,7 +182,7 @@ textarea.field-input { resize: vertical; min-height: 5.5rem; line-height: 1.5; }
 
 /* Organiser dashboard */
 .dash { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 1.8rem; align-items: start; }
-.dash-toolbar { display: flex; justify-content: flex-end; margin: -2.6rem 0 1.4rem; }
+.dash-toolbar { display: flex; margin: 1.2rem 0 1.4rem; }
 .dash-empty { padding: 2rem 0 1rem; text-align: center; font-family: 'Newsreader', serif; font-style: italic; font-size: 1.2rem; }
 .dash-empty .outline-btn { margin-top: 1rem; font-family: 'Outfit', sans-serif; font-style: normal; }
 .dash-side { display: flex; flex-direction: column; gap: 1.4rem; }
@@ -192,7 +197,7 @@ textarea.field-input { resize: vertical; min-height: 5.5rem; line-height: 1.5; }
 .card:nth-child(even) { transform: rotate(-0.5deg); }
 .card-title { margin-bottom: 0.8rem; font-family: 'Newsreader', serif; font-style: italic; font-weight: 400; font-size: 1.35rem; }
 .card .notice { margin-top: 0.8rem; }
-.facts { display: grid; grid-template-columns: auto 1fr; gap: 0.45rem 0.9rem; font-size: 0.86rem; }
+.facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.45rem 0.9rem; font-size: 0.86rem; }
 .facts dt { font-size: 0.66rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--orange-deep); padding-top: 0.15rem; }
 .facts dd { overflow-wrap: anywhere; }
 
@@ -256,6 +261,7 @@ textarea.field-input { resize: vertical; min-height: 5.5rem; line-height: 1.5; }
   font-size: 0.88rem;
   font-weight: 700;
   text-decoration: none;
+  white-space: nowrap;
 }
 .paper a.tab { color: var(--brown); font-weight: 700; }
 .tab:hover { color: var(--orange-deep); }
@@ -273,6 +279,9 @@ textarea.field-input { resize: vertical; min-height: 5.5rem; line-height: 1.5; }
 .dialog-layer { display: grid; place-items: center; padding: 1rem; z-index: 60; }
 .dialog {
   width: min(460px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 1.5rem 1.5rem 1.3rem;
   border-radius: 14px;
   background: var(--cream-light);
@@ -291,21 +300,40 @@ textarea.field-input { resize: vertical; min-height: 5.5rem; line-height: 1.5; }
 .prose ul { padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.4rem; }
 
 @media (max-width: 900px) {
-  .dash, .ef { grid-template-columns: 1fr; }
-  .dash-toolbar { margin-top: 0; justify-content: flex-start; }
-  .admin-tools { grid-template-columns: 1fr 1fr; }
-  .admin-search { grid-column: 1 / -1; }
+  .dash, .ef { grid-template-columns: minmax(0, 1fr); }
+  .admin-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-search, .admin-export:nth-child(4) { grid-column: 1 / -1; }
   .org-row { flex-direction: column; align-items: stretch; }
   .org-actions { max-width: none; justify-content: flex-start; }
 }
 @media (max-width: 760px) {
-  .shell-header { grid-template-columns: 1fr auto; }
-  .shell-header .hero-title { grid-column: 1 / -1; grid-row: 2; }
   .shell-link { padding: 0.4rem 0.6rem; font-size: 0.68rem; letter-spacing: 0.06em; }
-  .field-row { grid-template-columns: 1fr; }
-  .ev-row { flex-direction: column; }
-  .ev-thumb { width: 100%; height: 160px; }
+  .shell-nav { gap: 0.1rem; }
   .tabs { border-radius: 16px; }
   .tabs-add { margin-left: 0; }
-  .admin-tools { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .field-row { grid-template-columns: minmax(0, 1fr); }
+  .admin-tools { grid-template-columns: minmax(0, 1fr); }
+  .ev-row { gap: 0.8rem; padding: 0.75rem; }
+  .ev-thumb { width: 64px; height: 84px; }
+  .solid-btn, .outline-btn { white-space: normal; text-align: center; }
+  .tabs .tab { flex: 1 0 auto; justify-content: center; padding-left: 0.7rem; padding-right: 0.7rem; }
+  .paper { padding-top: 2.5rem; }   /* keeps the pin off the heading */
+  .dialog .form-actions > * { flex: 1; padding-left: 0.8rem; padding-right: 0.8rem; }
+  .tabs-add { flex-basis: 100%; }
+}
+
+/* Fingers need bigger targets than a mouse. */
+@media (pointer: coarse) {
+  .field-input, .admin-tools .field-input { min-height: 44px; font-size: 16px; }   /* under 16px, iPhones zoom the page on focus */
+  .shell-link { display: inline-flex; align-items: center; min-height: 44px; }
+  .solid-btn, .tab, .admin-export { min-height: 44px; }
+  .mini-btn { min-height: 40px; }
+  .ev-actions, .org-actions { gap: 0.6rem; }
+  .link-btn { padding: 0.6rem 0.4rem; margin: -0.6rem 0; }
+  .paper-links { gap: 0 1.2rem; padding-top: 0.5rem; }
+  .paper-links a { display: inline-block; min-width: 44px; padding: 0.7rem 0; }
+  .check { padding: 0.25rem 0; }
+  .check input { width: 1.3rem; height: 1.3rem; }
 }

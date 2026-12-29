@@ -1,12 +1,13 @@
 // The frame around every page except the board: same cork, header and cats,
 // with the page's content on cream paper.
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { api } from '../lib/api.js'
 import { canPost, isAdmin, useAuth } from '../lib/auth-context.js'
 import { Link } from '../lib/router.jsx'
 import { navigate, usePath } from '../lib/nav.js'
-import { Cats, Footer, Title } from './Decor.jsx'
-import logoLockup from '../assets/brand/logo-lockup-white.webp'
+import { useOverlay } from '../lib/use-overlay.js'
+import { Brand, Cats, Title } from './Decor.jsx'
 
 export function Shell({ title, wide = false, children }) {
   const { profile } = useAuth()
@@ -25,9 +26,7 @@ export function Shell({ title, wide = false, children }) {
     <div className="frame">
       <div className="pb">
         <header className="pb-header shell-header">
-          <a className="pb-brand" href="https://tcqindia.com" aria-label="The Curiosity Quotient home">
-            <img src={logoLockup} alt="The Curiosity Quotient" />
-          </a>
+          <Brand />
           <Title small />
           <nav className="shell-nav" aria-label="Account">
             {canPost(profile) ? (
@@ -42,7 +41,6 @@ export function Shell({ title, wide = false, children }) {
           </nav>
         </header>
         <main className={`shell-main${wide ? ' shell-main--wide' : ''}`}>{children}</main>
-        <Footer />
         <Cats />
       </div>
     </div>
@@ -88,28 +86,27 @@ export function RequireOrganiser({ admin = false, children }) {
   return children(profile)
 }
 
-// A small modal for confirming actions (delete, take down).
+// A small modal for confirming actions (delete, take down). It is drawn at the
+// end of <body>: inside a sheet of paper, the paper's shadow filter would make
+// it centre on the whole sheet instead of the screen.
 export function Dialog({ title, children, confirmLabel, danger = false, busy = false, onConfirm, onCancel }) {
   const ref = useRef(null)
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onCancel() }
-    window.addEventListener('keydown', onKey)
-    ref.current?.focus()
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onCancel])
-  return (
-    <div className="fp-layer dialog-layer" onClick={onCancel}>
-      <div className="dialog" role="alertdialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+  const cancel = () => { if (!busy) onCancel() }
+  useOverlay(ref, cancel)
+  return createPortal(
+    <div className="fp-layer dialog-layer" onClick={cancel}>
+      <div ref={ref} tabIndex={-1} className="dialog" role="alertdialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <h2 className="dialog-title">{title}</h2>
         <div className="dialog-body">{children}</div>
         <div className="form-actions">
           <button className="outline-btn" onClick={onCancel} disabled={busy}>Cancel</button>
-          <button ref={ref} className={`solid-btn${danger ? ' solid-btn--danger' : ''}`} onClick={onConfirm} disabled={busy}>
+          <button className={`solid-btn${danger ? ' solid-btn--danger' : ''}`} onClick={onConfirm} disabled={busy}>
             {busy ? 'Working…' : confirmLabel}
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

@@ -22,8 +22,15 @@ export function AuthProvider({ children }) {
     if (mode === 'none') return
     let off = () => {}
     let alive = true
+    const hasAuthCallback = /access_token=|type=recovery|[?&]code=/.test(window.location.href)
     api.onAuthChange((event, session) => { if (alive) load(session, event) }).then((f) => { off = f })
-    api.getSession().then((s) => { if (alive) load(s) }).catch(() => setState((x) => ({ ...x, loading: false })))
+    api.getSession().then((s) => {
+      if (!alive) return
+      // Wait for Supabase's onAuthStateChange when the URL carries a recovery/code token.
+      if (s || !hasAuthCallback) load(s)
+    }).catch(() => {
+      if (alive) setState((x) => ({ ...x, loading: false }))
+    })
     return () => { alive = false; off() }
   }, [load])
 

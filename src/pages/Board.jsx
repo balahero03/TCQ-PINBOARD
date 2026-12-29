@@ -6,9 +6,9 @@ import { api, friendly, mode } from '../lib/api.js'
 import { canPost, useAuth } from '../lib/auth-context.js'
 import { formatDay, formatShort, monthKey, monthLabel, todayIst } from '../lib/dates.js'
 import { Link } from '../lib/router.jsx'
-import { Attachment, Cats, Footer, Title } from '../components/Decor.jsx'
+import { useOverlay } from '../lib/use-overlay.js'
+import { Attachment, Brand, Cats, Title } from '../components/Decor.jsx'
 import { lookOf } from '../lib/look.js'
-import logoLockup from '../assets/brand/logo-lockup-white.webp'
 
 const hostOf = (url) => {
   try { return new URL(url).hostname.replace(/^www\./, '') } catch { return url }
@@ -27,7 +27,12 @@ const subscribeHash = (cb) => {
   window.addEventListener('hashchange', cb)
   return () => window.removeEventListener('hashchange', cb)
 }
-const useHash = () => useSyncExternalStore(subscribeHash, () => decodeURIComponent(window.location.hash.slice(1)), () => '')
+// A mangled link (like "/#%") should just show the board.
+const readHash = () => {
+  const raw = window.location.hash.slice(1)
+  try { return decodeURIComponent(raw) } catch { return raw }
+}
+const useHash = () => useSyncExternalStore(subscribeHash, readHash, () => '')
 const openEvent = (id) => { window.location.hash = id }
 const closeEvent = () => {
   history.replaceState(null, '', window.location.pathname + window.location.search)
@@ -97,9 +102,7 @@ export default function Board() {
     <div className="frame">
       <div className="pb">
         <header className="pb-header">
-          <a className="pb-brand" href="https://tcqindia.com" aria-label="The Curiosity Quotient home">
-            <img src={logoLockup} alt="The Curiosity Quotient" />
-          </a>
+          <Brand />
           <Title />
           <div className="pb-actions">
             <Link to={postTo} className="post-btn">Post an event</Link>
@@ -136,7 +139,6 @@ export default function Board() {
           )}
         </main>
 
-        <Footer />
         <Cats />
       </div>
 
@@ -211,22 +213,22 @@ function useCountView(id) {
 
 function EventModal({ ev, onClose, onPrev, onNext }) {
   const [copied, setCopied] = useState(false)
+  const layer = useRef(null)
+  const card = useRef(null)
   useCountView(ev.id)
+  useOverlay(layer, onClose)
+
+  // Each event starts from the top of the card.
+  useEffect(() => { card.current.scrollTop = 0 }, [ev.id])
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape') onClose()
-      else if (e.key === 'ArrowLeft' && onPrev) onPrev()
+      if (e.key === 'ArrowLeft' && onPrev) onPrev()
       else if (e.key === 'ArrowRight' && onNext) onNext()
     }
     window.addEventListener('keydown', onKey)
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prevOverflow
-    }
-  }, [onClose, onPrev, onNext])
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onPrev, onNext])
 
   const share = async () => {
     const url = `${window.location.origin}/#${ev.id}`
@@ -234,14 +236,14 @@ function EventModal({ ev, onClose, onPrev, onNext }) {
       try { await navigator.share({ title: ev.title, url }) } catch { /* dismissed */ }
       return
     }
-    await navigator.clipboard?.writeText(url)
+    try { await navigator.clipboard.writeText(url) } catch { return window.prompt('Copy this link', url) }
     setCopied(true)
     setTimeout(() => setCopied(false), 1600)
   }
 
   return (
-    <div className="pm" role="dialog" aria-modal="true" aria-label={ev.title} onClick={onClose}>
-      <div className="pm-card" onClick={(e) => e.stopPropagation()}>
+    <div className="pm" role="dialog" aria-modal="true" aria-label={ev.title} onClick={onClose} ref={layer} tabIndex={-1}>
+      <div className="pm-card" ref={card} onClick={(e) => e.stopPropagation()}>
         <div className="pm-media">
           <img src={ev.poster.src} width={ev.poster.w} height={ev.poster.h} alt={`Poster: ${ev.title}`} />
         </div>
@@ -301,6 +303,7 @@ function FilterButton({ ref, active, open, onClick, floating = false, hidden = f
 
 function FilterPopup({ events, filters, setFilters, query, setQuery, shown, onClose }) {
   const set = (patch) => setFilters((f) => ({ ...f, ...patch }))
+  const box = useRef(null)
   const searchRef = useRef(null)
 
   // Only offer months and areas that have events, plus counts for the switch.
@@ -312,17 +315,15 @@ function FilterPopup({ events, filters, setFilters, query, setQuery, shown, onCl
     other: events.filter((ev) => !ev.isTcq).length,
   }), [events])
 
+  useOverlay(box, onClose)
+  // On touch screens this would pop the keyboard up over the sheet.
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    // Phones would pop the keyboard up over the sheet, so only focus search on wide screens.
-    if (window.innerWidth > 760) searchRef.current?.focus()
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+    if (window.matchMedia('(hover: hover) and (min-width: 761px)').matches) searchRef.current.focus()
+  }, [])
 
   return (
     <div className="fp-layer" onClick={onClose}>
-      <div className="fp" role="dialog" aria-modal="true" aria-label="Filters" onClick={(e) => e.stopPropagation()}>
+      <div ref={box} tabIndex={-1} className="fp" role="dialog" aria-modal="true" aria-label="Filters" onClick={(e) => e.stopPropagation()}>
         <div className="fp-head">
           <span className="fp-heading">Filters</span>
           <button className="fp-x" onClick={onClose} aria-label="Close filters">×</button>
