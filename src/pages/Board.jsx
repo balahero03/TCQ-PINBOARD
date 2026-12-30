@@ -224,13 +224,15 @@ function Welcome({ postTo, top }) {
     <article className="welcome" aria-label="Welcome">
       <span className="att-pin att-pin--orange welcome-pin" />
       <h2>One city. One board. Plenty to do.</h2>
-      <p>Knowledge, culture, experiences and beyond. Every day. Every week. Every month.</p>
       <p>
-        Know something worth showing up for? <Link to={postTo}>Pin it for free</Link>. <Link to="/rules">Read
-        the rules</Link>, <Link to="/signup">get approved</Link>, go live.
+        Chennai&rsquo;s one-stop notice board for all experiences pertaining to knowledge, culture, and beyond.
+        Every week. Every month. Gather your friends and enjoy. The show never stops.
+      </p>
+      <p>
+        <Link to={postTo}>Know something worth showing up for? Pin it up.</Link> The board is absolutely free to
+        use. Read the posting rules and become a pinner.
       </p>
       {top && <p className="top-line"><span aria-hidden="true">★</span> Top pinner: <b>{top.name}</b></p>}
-      <span className="welcome-sign">TCQ</span>
     </article>
   )
 }
