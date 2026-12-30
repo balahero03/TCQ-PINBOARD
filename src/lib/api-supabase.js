@@ -163,7 +163,7 @@ export default {
     return sb.rpc('record_click', { event_id: id }).then(() => {}, () => {})
   },
 
-  // ── Contributors ───────────────────────────────────────────────────────────────
+  // ── Pinners ───────────────────────────────────────────────────────────────
   async listMine() {
     const rows = must(await sb.from('events').select('*').eq('organiser_id', await uid())
       .order('event_date', { ascending: false }))

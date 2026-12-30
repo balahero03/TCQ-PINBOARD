@@ -6,10 +6,10 @@ A separate site from tcqindia.com (repo `balahero03/TCQ`).
 - **Visitors** see upcoming events pinned on a cork board and filter them by TCQ or other
   events, day (today, tomorrow, this week, this weekend, this month), month,
   area and search. Events come down on their own after their day (midnight, India time).
-- **Contributors** (`organisers` in the code and database) sign up with a name or organisation, email, phone number and password. Once an admin
+- **Pinners** (`organisers` in the code and database) sign up with a name or organisation, email, phone number and password. Once an admin
   approves them they can log in, pin events (poster, title, date, area,
   booking link and who they are), edit or delete their own, and see views and booking clicks.
-- **The admin** approves, rejects, suspends and reactivates contributors, marks TCQ's own
+- **The admin** approves, rejects, suspends and reactivates pinners, marks TCQ's own
   accounts, sends password resets, and takes down, restores, edits or deletes any poster.
   Both lists export to CSV.
 
@@ -25,7 +25,7 @@ Vite + React on Vercel, with Supabase for logins, the database and poster storag
 3. **Authentication → URL Configuration**: set *Site URL* to `https://pinboard.tcqindia.com`
    and add `https://pinboard.tcqindia.com/**` and `http://localhost:5173/**` to *Redirect URLs*.
 4. **Authentication → Sign In / Providers → Email**: keep it on. "Confirm email" can stay on
-   (contributors confirm their address before TCQ approves them) or be turned off.
+   (pinners confirm their address before TCQ approves them) or be turned off.
 5. Supabase's built-in email sender only sends a few emails an hour. Before launch, set up
    your own under **Authentication → Emails → SMTP** (for example with Resend or Brevo),
    or confirmation and reset emails will be delayed.
@@ -58,9 +58,9 @@ Production builds never include the stand-in. To use a real project locally, cop
 | `src/lib/api.js` | The one door to data (Supabase, or the local stand-in) |
 | `src/pages/Board.jsx` | The public board, filters and event pop-up |
 | `src/pages/Auth.jsx` | Sign up, log in, forgot and reset password |
-| `src/pages/Organiser.jsx` | A contributor's events, account and password |
+| `src/pages/Organiser.jsx` | A pinner's events, account and password |
 | `src/pages/EventForm.jsx` | Add or edit an event (poster resized in the browser) |
-| `src/pages/Admin.jsx` | Posters and Contributors tabs |
+| `src/pages/Admin.jsx` | Posters and Pinners tabs |
 | `src/constants.js` | Areas, takedown reasons |
 
 ## Brand

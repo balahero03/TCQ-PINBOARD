@@ -1,9 +1,9 @@
 -- Run once in the Supabase SQL editor on a database that already exists, then
 -- deploy the matching site straight away (the old site can't post after this).
 -- Safe to run again.
---   1. contributors get a phone number
+--   1. pinners get a phone number
 --   2. events get "Who are you?" and a small poster copy
---   3. the top contributor can be looked up for the star
+--   3. the top pinner can be looked up for the star
 --   4. DELETES these columns from events, with what is in them, for good:
 --      event_time, venue, category, wing, description
 begin;
@@ -74,7 +74,7 @@ begin
   return new;
 end $$;
 
--- The contributor with the most events on the board so far (at least two), for
+-- The pinner with the most events on the board so far (at least two), for
 -- the star. TCQ and admins don't count, nor do events that were taken down.
 create or replace function public.top_contributor() returns table (id uuid, name text, pins bigint)
 language sql stable security definer set search_path = public as $$

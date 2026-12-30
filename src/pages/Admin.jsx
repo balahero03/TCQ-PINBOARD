@@ -1,4 +1,4 @@
-// The admin's dashboard: every poster, and every contributor account.
+// The admin's dashboard: every poster, and every pinner account.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { POSTED_AS, TAKEDOWN_REASONS } from '../constants.js'
 import { api, friendly } from '../lib/api.js'
@@ -66,14 +66,14 @@ function AdminPage({ tab, profile }) {
   const pending = organisers?.filter((o) => o.status === 'pending').length ?? 0
 
   return (
-    <Shell title={tab === 'organisers' ? 'Admin · Contributors' : 'Admin · Posters'} wide>
+    <Shell title={tab === 'organisers' ? 'Admin · Pinners' : 'Admin · Posters'} wide>
       <Paper className="admin" heading="Admin">
         <nav className="tabs" aria-label="Admin sections">
           <Link to="/admin" className={`tab${tab === 'posters' ? ' is-active' : ''}`}>
             Posters <span className="tab-count">{events?.length ?? '…'}</span>
           </Link>
           <Link to="/admin/organisers" className={`tab${tab === 'organisers' ? ' is-active' : ''}`}>
-            Contributors {pending > 0 ? <span className="tab-count tab-count--alert">{pending} pending</span> : <span className="tab-count">{organisers?.length ?? '…'}</span>}
+            Pinners {pending > 0 ? <span className="tab-count tab-count--alert">{pending} pending</span> : <span className="tab-count">{organisers?.length ?? '…'}</span>}
           </Link>
           <Link to="/organiser/new" className="mini-btn tabs-add">+ Add an event</Link>
         </nav>
@@ -121,7 +121,7 @@ function PostersTab({ events, organisers, act }) {
   }, [events, query, status, sort, today, emailOf])
 
   const exportCsv = () => downloadCsv('pinboard-posters',
-    ['Title', 'Event date', 'Area', 'Contributor', 'Contributor email', 'Who they are', 'Status', 'Takedown reason', 'Booking link', 'Views', 'Booking clicks', 'Posted'],
+    ['Title', 'Event date', 'Area', 'Pinner', 'Pinner email', 'Who they are', 'Status', 'Takedown reason', 'Booking link', 'Views', 'Booking clicks', 'Posted'],
     shown.map((ev) => [ev.title, ev.date, ev.area, ev.orgName, emailOf[ev.organiserId] ?? '', postedAs[ev.postedAs] ?? '', statusOf(ev, today).label, ev.takedownReason, ev.bookingUrl, ev.views, ev.clicks, formatStamp(ev.createdAt)]))
 
   return (
@@ -129,7 +129,7 @@ function PostersTab({ events, organisers, act }) {
       <div className="admin-tools">
         <label className="field admin-search">
           <span className="field-label">Search</span>
-          <input className="field-input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Title, contributor, area, email" />
+          <input className="field-input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Title, pinner, area, email" />
         </label>
         <label className="field">
           <span className="field-label">Show</span>
@@ -217,7 +217,7 @@ function TakeDownDialog({ ev, act, onClose }) {
   }
   return (
     <Dialog title="Take this poster down?" confirmLabel="Take down" danger busy={busy} onConfirm={run} onCancel={onClose}>
-      <p>“{ev.title}” leaves the board. The contributor sees it as taken down, with your reason. You can restore it later.</p>
+      <p>“{ev.title}” leaves the board. The pinner sees it as taken down, with your reason. You can restore it later.</p>
       <fieldset className="radio-list">
         <legend className="field-label">Reason</legend>
         {[...TAKEDOWN_REASONS, 'other'].map((r) => (
@@ -228,7 +228,7 @@ function TakeDownDialog({ ev, act, onClose }) {
         ))}
       </fieldset>
       {reason === 'other' && (
-        <input className="field-input" value={other} onChange={(e) => setOther(e.target.value)} placeholder="Tell the contributor why" maxLength={200} autoFocus />
+        <input className="field-input" value={other} onChange={(e) => setOther(e.target.value)} placeholder="Tell the pinner why" maxLength={200} autoFocus />
       )}
     </Dialog>
   )
@@ -244,7 +244,7 @@ function ConfirmAction({ title, label, run, onClose, children }) {
   )
 }
 
-// ── Contributors ──────────────────────────────────────────────────────────────────
+// ── Pinners ──────────────────────────────────────────────────────────────────
 const ORG_FILTERS = ['all', 'pending', 'approved', 'suspended', 'rejected']
 const ORG_LABEL = { pending: 'Pending', approved: 'Approved', suspended: 'Suspended', rejected: 'Rejected' }
 
@@ -265,7 +265,7 @@ function OrganisersTab({ organisers, events, me, topId, act }) {
     return organisers.filter((o) => (status === 'all' || o.status === status) && (!q || `${o.orgName} ${o.email} ${o.phone}`.toLowerCase().includes(q)))
   }, [organisers, query, status])
 
-  const exportCsv = () => downloadCsv('pinboard-contributors',
+  const exportCsv = () => downloadCsv('pinboard-pinners',
     ['Name', 'Email', 'Phone', 'Status', 'Role', 'TCQ account', 'Events', 'Signed up', 'Reviewed', 'Accepted rules'],
     shown.map((o) => [o.orgName, o.email, o.phone, ORG_LABEL[o.status], o.role, o.isTcq ? 'yes' : 'no', counts[o.id] ?? 0, formatStamp(o.createdAt), formatStamp(o.reviewedAt), formatStamp(o.acceptedRulesAt)]))
 
@@ -286,14 +286,14 @@ function OrganisersTab({ organisers, events, me, topId, act }) {
         <label className="field">
           <span className="field-label">Status</span>
           <select className="field-input" value={status} onChange={(e) => setStatus(e.target.value)}>
-            {ORG_FILTERS.map((s) => <option key={s} value={s}>{s === 'all' ? 'All contributors' : ORG_LABEL[s]}</option>)}
+            {ORG_FILTERS.map((s) => <option key={s} value={s}>{s === 'all' ? 'All pinners' : ORG_LABEL[s]}</option>)}
           </select>
         </label>
         <button className="mini-btn admin-export" onClick={exportCsv} disabled={!shown.length}>Export CSV</button>
       </div>
-      <p className="admin-count">{shown.length} of {organisers.length} contributors</p>
+      <p className="admin-count">{shown.length} of {organisers.length} pinners</p>
 
-      {shown.length === 0 ? <p className="dash-empty">No contributors match.</p> : (
+      {shown.length === 0 ? <p className="dash-empty">No pinners match.</p> : (
         <ul className="org-list">
           {shown.map((o) => {
             const self = o.id === me.id
@@ -304,7 +304,7 @@ function OrganisersTab({ organisers, events, me, topId, act }) {
                     <span className="ev-title">{o.orgName}</span>
                     <span className={`chip chip--org-${o.status}`}>{ORG_LABEL[o.status]}</span>
                     {o.role === 'admin' && <span className="chip chip--tcq">Admin</span>}
-                    {o.id === topId && <span className="chip chip--top">★ Top contributor</span>}
+                    {o.id === topId && <span className="chip chip--top">★ Top pinner</span>}
                     {o.isTcq && <span className="chip chip--tcq">TCQ</span>}
                   </div>
                   <span className="ev-meta">{o.email} · {o.phone ? <a href={`tel:${o.phone}`}>{o.phone}</a> : 'no phone'} · {counts[o.id] ?? 0} {(counts[o.id] ?? 0) === 1 ? 'event' : 'events'}</span>

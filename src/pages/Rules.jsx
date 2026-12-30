@@ -1,4 +1,4 @@
-// What can be posted, and what we keep about contributors.
+// What can be posted, and what we keep about pinners.
 import { CONTACT_EMAIL } from '../constants.js'
 import { Link } from '../lib/router.jsx'
 import { Paper, Shell } from '../components/Shell.jsx'
@@ -22,7 +22,7 @@ export default function Rules() {
           </ul>
           <h2>How it works</h2>
           <ul>
-            <li>Contributor accounts are approved by TCQ before they can post.</li>
+            <li>Pinner accounts are approved by TCQ before they can post.</li>
             <li>Posts go live straight away and come down on their own after the event day (midnight, India time).</li>
             <li>TCQ may take down posts that break these rules, and suspend accounts that keep doing so.</li>
           </ul>
@@ -34,7 +34,7 @@ export default function Rules() {
           </ul>
         </div>
         <div className="form-actions">
-          <Link to="/signup" className="solid-btn">Become a contributor</Link>
+          <Link to="/signup" className="solid-btn">Become a pinner</Link>
           <Link to="/" className="outline-btn">Back to the board</Link>
         </div>
       </Paper>

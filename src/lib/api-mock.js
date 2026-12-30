@@ -5,7 +5,7 @@
 //
 // Seeded logins (password for all: test1234):
 //   admin@tcq.test         admin, TCQ account
-//   organiser@test.com     approved contributor
+//   organiser@test.com     approved pinner
 //   pending@test.com       waiting for approval
 //   suspended@test.com     suspended
 // Reset with: localStorage.removeItem('pinboard-mock')

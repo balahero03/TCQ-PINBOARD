@@ -1,4 +1,4 @@
-// A contributor's own page: account details, password, and their events.
+// A pinner's own page: account details, password, and their events.
 import { useCallback, useEffect, useState } from 'react'
 import { CONTACT_EMAIL } from '../constants.js'
 import { api, friendly } from '../lib/api.js'
@@ -57,7 +57,7 @@ function OrganiserPage({ profile }) {
           <div className="dash-toolbar">
             <Link to="/organiser/new" className="solid-btn">+ Add an event</Link>
           </div>
-          {isTop && <p className="top-line"><span aria-hidden="true">★</span> You&rsquo;re the top contributor. Your posters wear a star on the board.</p>}
+          {isTop && <p className="top-line"><span aria-hidden="true">★</span> You&rsquo;re the top pinner. Your posters wear a star on the board.</p>}
           <Notice kind="ok">{flash}</Notice>
           <Notice kind="error">{error}</Notice>
           {events === null && !error && <p className="shell-wait">Loading your events…</p>}

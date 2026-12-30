@@ -229,7 +229,7 @@ function Welcome({ postTo, top }) {
         Know something worth showing up for? <Link to={postTo}>Pin it for free</Link>. <Link to="/rules">Read
         the rules</Link>, <Link to="/signup">get approved</Link>, go live.
       </p>
-      {top && <p className="top-line"><span aria-hidden="true">★</span> Top contributor: <b>{top.name}</b></p>}
+      {top && <p className="top-line"><span aria-hidden="true">★</span> Top pinner: <b>{top.name}</b></p>}
       <span className="welcome-sign">TCQ</span>
     </article>
   )
@@ -248,7 +248,7 @@ const EventCard = memo(function EventCard({ ev, look, z, first, isTop }) {
   const tucked = !first && !look.over
   return (
     <div className={`pin-wrap${tucked ? ' is-tucked' : ''}`} style={style}>
-      <button className="pin" onClick={() => openEvent(ev.id)} aria-label={`${ev.title}, ${formatShort(ev.date)}, ${ev.area}${isTop ? ', by the top contributor' : ''}`}>
+      <button className="pin" onClick={() => openEvent(ev.id)} aria-label={`${ev.title}, ${formatShort(ev.date)}, ${ev.area}${isTop ? ', by the top pinner' : ''}`}>
         <img className="pin-img" src={ev.poster.thumb} width={ev.poster.w} height={ev.poster.h} style={{ aspectRatio: cardRatio(ev.poster) }} alt="" loading="lazy" decoding="async" />
       </button>
       <Attachment look={look} pin={ev.pin} tucked={tucked} />
@@ -316,7 +316,7 @@ function EventModal({ ev, isTop, onClose, onPrev, onNext }) {
           <h2 className={ev.title.length > 40 ? 'is-long' : undefined}>{ev.title}</h2>
           <dl className="pm-facts">
             <dt>Where</dt><dd>{ev.area}</dd>
-            <dt>Pinned by</dt><dd>{ev.orgName}{isTop && <span className="chip chip--top">★ Top contributor</span>}</dd>
+            <dt>Pinned by</dt><dd>{ev.orgName}{isTop && <span className="chip chip--top">★ Top pinner</span>}</dd>
           </dl>
           <div className="pm-actions">
             {ev.bookingUrl && (
@@ -395,7 +395,7 @@ function FilterPopup({ events, filters, setFilters, query, setQuery, shown, onCl
           ref={searchRef}
           className="pb-search"
           type="search"
-          placeholder="Search events, areas, contributors"
+          placeholder="Search events, areas, pinners"
           aria-label="Search events"
           value={query}
           onChange={(e) => setQuery(e.target.value)}

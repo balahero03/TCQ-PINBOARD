@@ -34,7 +34,7 @@ export class AccountStatusError extends Error {
   }
 }
 
-// Turns database and auth errors into sentences a contributor can act on.
+// Turns database and auth errors into sentences a pinner can act on.
 export function friendly(error) {
   const msg = error?.message ?? String(error)
   if (/invalid login credentials/i.test(msg)) return 'That email and password do not match.'

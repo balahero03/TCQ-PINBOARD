@@ -652,7 +652,7 @@ body {
   stroke-linecap: round;
 }
 
-/* ── The top contributor's star ─────────────────────────────────────────── */
+/* ── The top pinner's star ─────────────────────────────────────────── */
 .stk {
   position: absolute;
   z-index: 4;

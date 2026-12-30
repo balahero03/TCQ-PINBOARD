@@ -60,7 +60,7 @@ export function Paper({ heading, intro, children, className = '' }) {
   )
 }
 
-// Pages for approved contributors (or admins only, with `admin`).
+// Pages for approved pinners (or admins only, with `admin`).
 export function RequireOrganiser({ admin = false, children }) {
   const { loading, session, profile } = useAuth()
   const path = usePath()
@@ -75,7 +75,7 @@ export function RequireOrganiser({ admin = false, children }) {
     return (
       <Shell title="Not allowed">
         <Paper heading={admin ? 'Admins only' : 'Not approved yet'}
-          intro={admin ? 'This page is for the pinboard admin.' : 'Your contributor account is not approved, so you cannot post yet.'}>
+          intro={admin ? 'This page is for the pinboard admin.' : 'Your pinner account is not approved, so you cannot post yet.'}>
           <div className="form-actions">
             <Link to="/" className="outline-btn">Back to the board</Link>
             <button className="outline-btn" onClick={async () => { await api.signOut(); navigate('/login') }}>Log in as someone else</button>

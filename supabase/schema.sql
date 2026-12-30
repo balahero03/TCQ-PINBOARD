@@ -6,7 +6,7 @@
 -- Who can do what:
 --   anyone       sees live events dated today (India time) or later, from
 --                organisers in good standing (suspending one hides their events)
---   organisers   (called "contributors" on the site) sign up (status 'pending'); once an admin approves them they
+--   organisers   (called "pinners" on the site) sign up (status 'pending'); once an admin approves them they
 --                can post events, edit or delete their own, and see their stats
 --   admins       see and manage every event and every organiser
 -- Everything is enforced here with row-level security, not just in the app.
@@ -223,7 +223,7 @@ $$;
 
 grant execute on function public.record_view(uuid), public.record_click(uuid) to anon, authenticated;
 
--- The contributor with the most events on the board so far (at least two), for
+-- The pinner with the most events on the board so far (at least two), for
 -- the star. TCQ and admins don't count, nor do events that were taken down.
 create or replace function public.top_contributor() returns table (id uuid, name text, pins bigint)
 language sql stable security definer set search_path = public as $$

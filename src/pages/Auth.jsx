@@ -1,4 +1,4 @@
-// Contributor accounts: sign up, log in, forgot and reset password.
+// Pinner accounts: sign up, log in, forgot and reset password.
 import { useState } from 'react'
 import { CONTACT_EMAIL } from '../constants.js'
 import { api, friendly, mode } from '../lib/api.js'
@@ -51,8 +51,8 @@ export function Login() {
   }
 
   return (
-    <Shell title="Contributor login">
-      <Paper heading="Contributor login" intro="Approved contributors can pin events to the board.">
+    <Shell title="Pinner login">
+      <Paper heading="Pinner login" intro="Approved pinners can pin events to the board.">
         {param('confirmed') && <Notice kind="ok">Email confirmed. You can log in once TCQ approves your account.</Notice>}
         <form className="form" onSubmit={submit} noValidate>
           <Field label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -62,7 +62,7 @@ export function Login() {
         </form>
         <p className="paper-links">
           <Link to="/forgot">Forgot your password?</Link>
-          <span>New here? <Link to="/signup">Create a contributor account</Link></span>
+          <span>New here? <Link to="/signup">Create a pinner account</Link></span>
         </p>
       </Paper>
     </Shell>
@@ -121,8 +121,8 @@ export function Signup() {
   }
 
   return (
-    <Shell title="Create a contributor account">
-      <Paper heading="Become a contributor" intro="Know something worth showing up for? Create an account, and once TCQ approves it you can pin events to the board, yours or someone else's. It's free.">
+    <Shell title="Create a pinner account">
+      <Paper heading="Become a pinner" intro="Know something worth showing up for? Create an account, and once TCQ approves it you can pin events to the board, yours or someone else's. It's free.">
         <form className="form" onSubmit={submit} noValidate>
           <Field label="Name or organisation" autoComplete="organization" value={form.orgName} onChange={set('orgName')} error={errors.orgName} hint="Shown on your events." maxLength={80} />
           <Field label="Email" type="email" autoComplete="email" value={form.email} onChange={set('email')} error={errors.email} hint="For logging in. Never shown publicly." />
@@ -186,7 +186,7 @@ export function Forgot() {
 }
 
 // Opened from the reset email (Supabase signs the visitor in for this) or by a
-// logged-in contributor changing their password.
+// logged-in pinner changing their password.
 export function ResetPassword() {
   const { loading, session } = useAuth()
   const [password, setPassword] = useState('')

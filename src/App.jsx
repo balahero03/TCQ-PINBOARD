@@ -1,4 +1,4 @@
-// Pages by path. The board is the home page; the rest are contributor and admin pages.
+// Pages by path. The board is the home page; the rest are pinner and admin pages.
 import { AuthProvider } from './lib/auth.jsx'
 import { Link } from './lib/router.jsx'
 import { usePath } from './lib/nav.js'
