@@ -131,6 +131,7 @@ export default function Board() {
           <Brand />
           <Title />
           <div className="pb-actions">
+            <Link to="/faq" className="faq-link">FAQs</Link>
             <Link to={postTo} className="post-btn">Post an event</Link>
             <FilterButton ref={headerBtn} active={active} open={panelOpen} onClick={() => setPanelOpen(true)} />
           </div>
