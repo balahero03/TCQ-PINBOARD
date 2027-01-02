@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import { AREAS, POSTED_AS } from '../constants.js'
 import { api, friendly } from '../lib/api.js'
 import { isAdmin } from '../lib/auth-context.js'
-import { formatShort, todayIst } from '../lib/dates.js'
+import { addDays, formatShort, todayIst } from '../lib/dates.js'
 import { preparePoster } from '../lib/image.js'
+import { cleanRsvpPhone, RSVP_PHONE_ERROR, showPhone } from '../lib/phone.js'
 import { Link } from '../lib/router.jsx'
 import { navigate } from '../lib/nav.js'
 import { Notice, Paper, RequireOrganiser, Shell } from '../components/Shell.jsx'
@@ -13,17 +14,55 @@ export default function EventForm({ id }) {
   return <RequireOrganiser>{(profile) => <EventFormPage id={id} profile={profile} />}</RequireOrganiser>
 }
 
-const EMPTY = { title: '', date: '', area: '', bookingUrl: '', postedAs: '' }
+const OTHER = 'other'
+const EMPTY = {
+  title: '', date: '', multiDay: false, endDate: '', area: '', otherArea: '',
+  bookingUrl: '', rsvpInPerson: false, byPhone: false, rsvpPhone: '', postedAs: '',
+}
+
+// A saved event as the form shows it.
+const toForm = (ev) => {
+  const listed = AREAS.includes(ev.area)
+  return {
+    title: ev.title, date: ev.date, multiDay: Boolean(ev.endDate), endDate: ev.endDate,
+    area: listed ? ev.area : OTHER, otherArea: listed ? '' : ev.area,
+    bookingUrl: ev.bookingUrl, rsvpInPerson: ev.rsvpInPerson,
+    byPhone: Boolean(ev.rsvpPhone), rsvpPhone: showPhone(ev.rsvpPhone), postedAs: ev.postedAs,
+  }
+}
+
+// What gets saved: answers to boxes that aren't ticked are left out.
+const toFields = (f) => {
+  const typed = f.otherArea.trim().replace(/\s+/g, ' ')
+  return {
+    title: f.title,
+    date: f.date,
+    endDate: f.multiDay && f.endDate !== f.date ? f.endDate : '',
+    area: f.area === OTHER ? AREAS.find((a) => a.toLowerCase() === typed.toLowerCase()) ?? typed : f.area,
+    bookingUrl: f.rsvpInPerson ? '' : f.bookingUrl,
+    rsvpInPerson: f.rsvpInPerson,
+    rsvpPhone: f.byPhone && f.rsvpPhone.trim() ? cleanRsvpPhone(f.rsvpPhone) : '',
+    postedAs: f.postedAs,
+  }
+}
 
 function validate(f, hasPoster, today, isNew) {
   const e = {}
   const title = f.title.trim()
   if (!hasPoster) e.poster = 'Add a poster for your event.'
   if (title.length < 2 || title.length > 100) e.title = 'Title must be 2 to 100 characters.'
-  if (!f.date) e.date = 'Pick the date of the event.'
-  else if (f.date < today) e.date = 'The date must be today or later.'
+  if (!f.date) e.date = f.multiDay ? 'Pick the first day.' : 'Pick the date of the event.'
+  else if (!f.multiDay && f.date < today) e.date = 'The date must be today or later.'
+  if (f.multiDay) {
+    if (!f.endDate) e.endDate = 'Pick the last day.'
+    else if (f.endDate < today) e.endDate = 'The last day must be today or later.'
+    else if (f.date && f.endDate < f.date) e.endDate = 'The last day can’t be before the first.'
+    else if (f.date && f.endDate > addDays(f.date, 365)) e.endDate = 'An event can run for a year at most.'
+  }
   if (!f.area) e.area = 'Choose an area.'
-  if (f.bookingUrl.trim() && !/^https:\/\/\S+\.\S+$/.test(f.bookingUrl.trim())) e.bookingUrl = 'Use a full link starting with https://'
+  if (f.area === OTHER && f.otherArea.trim().length < 2) e.otherArea = 'Type the name of the area.'
+  if (f.byPhone && f.rsvpPhone.trim() && !cleanRsvpPhone(f.rsvpPhone)) e.rsvpPhone = RSVP_PHONE_ERROR
+  if (!f.rsvpInPerson && f.bookingUrl.trim() && !/^https:\/\/\S+\.\S+$/.test(f.bookingUrl.trim())) e.bookingUrl = 'Use a full link starting with https://'
   if (isNew && !f.postedAs) e.postedAs = 'Tell us who you are.'
   if (isNew && !f.rules) e.rules = 'Please confirm the event follows what can be posted.'
   return e
@@ -48,7 +87,7 @@ function EventFormPage({ id, profile }) {
     api.getEvent(id).then((ev) => {
       if (!ev || (ev.organiserId !== profile.id && !isAdmin(profile))) return setLoadError('That event was not found, or it is not yours to edit.')
       setEvent(ev)
-      setForm({ ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, ev[k] ?? ''])), rules: true })
+      setForm({ ...toForm(ev), rules: true })
     }, (e) => setLoadError(friendly(e)))
   }, [id, isNew, profile])
 
@@ -86,7 +125,8 @@ function EventFormPage({ id, profile }) {
     }
     setBusy(true)
     try {
-      const saved = isNew ? await api.createEvent(form, poster) : await api.updateEvent(event, form, poster)
+      const fields = toFields(form)
+      const saved = isNew ? await api.createEvent(fields, poster) : await api.updateEvent(event, fields, poster)
       sessionStorage.setItem('flash', isNew ? `“${saved.title}” is pinned to the board.` : `Saved “${saved.title}”.`)
       navigate(!isNew && event.organiserId !== profile.id ? '/admin' : '/organiser')
     } catch (err) {
@@ -107,13 +147,14 @@ function EventFormPage({ id, profile }) {
   if (!isNew && !event) return <Shell title="Edit event"><p className="shell-wait">Loading…</p></Shell>
 
   const preview = poster ?? event?.poster
+  const lastDate = form.multiDay ? form.endDate : form.date
   const previewSrc = poster?.url ?? event?.poster.src
 
   return (
     <Shell title={isNew ? 'Add an event' : 'Edit event'} wide>
       <form className="ef" onSubmit={submit} noValidate>
         <Paper className="ef-poster" heading={isNew ? 'Pin an event' : 'Edit event'}
-          intro={isNew ? 'Add the poster and details. It goes live on the board straight away and comes down after the event day.' : `Posted by ${event.orgName}.`}>
+          intro={isNew ? 'Add the poster and details. It goes live on the board straight away and comes down after the event’s last day.' : `Posted by ${event.orgName}.`}>
           <span className="field-label">Poster</span>
           <div className="ef-board">
             {preview ? (
@@ -144,28 +185,72 @@ function EventFormPage({ id, profile }) {
               {errors.title && <span className="field-error">{errors.title}</span>}
             </label>
 
-            <div className="field-row">
-              <label className="field">
-                <span className="field-label">Date *</span>
-                <input className="field-input" type="date" min={today} value={form.date} onChange={set('date')} aria-invalid={errors.date ? true : undefined} />
-                {errors.date ? <span className="field-error">{errors.date}</span>
-                  : <span className="field-hint">{form.date ? `Stays up until the end of ${formatShort(form.date)}.` : 'It stays up until the end of this day.'}</span>}
+            <div className="field-group">
+              <div className={form.multiDay ? 'field-row' : undefined}>
+                <label className="field">
+                  <span className="field-label">{form.multiDay ? 'From *' : 'Date *'}</span>
+                  <input className="field-input" type="date" min={form.multiDay ? undefined : today} value={form.date} onChange={set('date')} aria-invalid={errors.date ? true : undefined} />
+                  {errors.date && <span className="field-error">{errors.date}</span>}
+                </label>
+                {form.multiDay && (
+                  <label className="field">
+                    <span className="field-label">To *</span>
+                    <input className="field-input" type="date" min={form.date > today ? form.date : today} value={form.endDate} onChange={set('endDate')} aria-invalid={errors.endDate ? true : undefined} />
+                    {errors.endDate && <span className="field-error">{errors.endDate}</span>}
+                  </label>
+                )}
+              </div>
+              <label className="check">
+                <input type="checkbox" checked={form.multiDay} onChange={set('multiDay')} />
+                <span>Runs over multiple dates</span>
               </label>
+              <span className="field-hint">{lastDate ? `Stays up until the end of ${formatShort(lastDate)}.` : `It stays up until the end of ${form.multiDay ? 'the last day' : 'this day'}.`}</span>
+            </div>
+
+            <div className="field-group">
               <label className="field">
                 <span className="field-label">Area *</span>
                 <select className="field-input" value={form.area} onChange={set('area')} aria-invalid={errors.area ? true : undefined}>
                   <option value="">Choose an area</option>
+                  <option value={OTHER}>Other (type it in)</option>
                   {AREAS.map((a) => <option key={a} value={a}>{a}</option>)}
                 </select>
                 {errors.area && <span className="field-error">{errors.area}</span>}
               </label>
+              {form.area === OTHER && (
+                <label className="field">
+                  <span className="field-label">Area name *</span>
+                  <input className="field-input" value={form.otherArea} onChange={set('otherArea')} maxLength={60} placeholder="Type the area in or around Chennai" aria-invalid={errors.otherArea ? true : undefined} />
+                  {errors.otherArea && <span className="field-error">{errors.otherArea}</span>}
+                </label>
+              )}
             </div>
 
-            <label className="field">
-              <span className="field-label">Booking link</span>
-              <input className="field-input" type="url" inputMode="url" value={form.bookingUrl} onChange={set('bookingUrl')} placeholder="https://" aria-invalid={errors.bookingUrl ? true : undefined} />
-              {errors.bookingUrl ? <span className="field-error">{errors.bookingUrl}</span> : <span className="field-hint">Leave empty if it&rsquo;s walk-in.</span>}
-            </label>
+            <div className="field-group">
+              {!form.rsvpInPerson && (
+                <label className="field">
+                  <span className="field-label">Booking link (optional)</span>
+                  <input className="field-input" type="url" inputMode="url" value={form.bookingUrl} onChange={set('bookingUrl')} placeholder="https://" aria-invalid={errors.bookingUrl ? true : undefined} />
+                  {errors.bookingUrl && <span className="field-error">{errors.bookingUrl}</span>}
+                </label>
+              )}
+              {form.rsvpInPerson && <span className="field-label">Booking (optional)</span>}
+              <label className="check">
+                <input type="checkbox" checked={form.rsvpInPerson} onChange={set('rsvpInPerson')} />
+                <span>No booking link needed, RSVP in person</span>
+              </label>
+              <label className="check">
+                <input type="checkbox" checked={form.byPhone} onChange={set('byPhone')} />
+                <span>RSVP by phone number</span>
+              </label>
+              {form.byPhone && (
+                <label className="field">
+                  <span className="field-label">RSVP phone number</span>
+                  <input className="field-input" type="tel" value={form.rsvpPhone} onChange={set('rsvpPhone')} aria-invalid={errors.rsvpPhone ? true : undefined} />
+                  {errors.rsvpPhone ? <span className="field-error">{errors.rsvpPhone}</span> : <span className="field-hint">Everyone who opens the event will see this number.</span>}
+                </label>
+              )}
+            </div>
 
             <fieldset className="radio-list">
               <legend className="field-label">Who are you?{isNew && ' *'}</legend>

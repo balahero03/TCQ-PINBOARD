@@ -22,6 +22,12 @@ export const formatDay = (iso, opts = {}) =>
 
 export const formatShort = (iso) => formatDay(iso, { year: undefined })
 
+// Multi-day events also have an endDate. They stay on the board through it.
+export const lastDay = (ev) => ev.endDate || ev.date
+export const isOn = (ev, day) => ev.date <= day && lastDay(ev) >= day
+export const formatSpan = (ev, format = formatDay) =>
+  ev.endDate ? `${format(ev.date)} – ${format(ev.endDate)}` : format(ev.date)
+
 // The pieces printed on a tear-off calendar leaf.
 export const leafParts = (iso) => {
   const part = (opts) => toUtc(iso).toLocaleDateString('en-IN', { timeZone: 'UTC', ...opts })
@@ -29,8 +35,6 @@ export const leafParts = (iso) => {
 }
 
 export const monthKey = (iso) => iso.slice(0, 7)
-export const monthLabel = (key) =>
-  toUtc(key + '-01').toLocaleDateString('en-IN', { timeZone: 'UTC', month: 'long', year: 'numeric' })
 
 export const formatStamp = (ts) =>
   ts ? new Date(ts).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }) : ''

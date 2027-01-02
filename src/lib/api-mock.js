@@ -10,7 +10,7 @@
 //   suspended@test.com     suspended
 // Reset with: localStorage.removeItem('pinboard-mock')
 import { AccountStatusError } from './api.js'
-import { addDays, todayIst } from './dates.js'
+import { addDays, lastDay, todayIst } from './dates.js'
 import sixTo60 from '../dev/fixtures/six-to-60.webp'
 import circles from '../dev/fixtures/circles.webp'
 import madras from '../dev/fixtures/madras-d-coded.webp'
@@ -36,7 +36,7 @@ function seed() {
   const users = [admin, org, user('pending@test.com', 'New Collective', 'pending'), user('suspended@test.com', 'Old Club', 'suspended')]
   const ev = (o, date, title, f) => ({
     id: id(), organiserId: o.id, orgName: o.orgName, isTcq: o.isTcq, title, date,
-    bookingUrl: '', postedAs: 'organiser', status: 'live', takedownReason: '', views: 0, clicks: 0,
+    endDate: '', bookingUrl: '', rsvpInPerson: false, rsvpPhone: '', postedAs: 'organiser', status: 'live', takedownReason: '', views: 0, clicks: 0,
     createdAt: now(), updatedAt: now(), ...f,
   })
   const events = [
@@ -45,6 +45,7 @@ function seed() {
     ev(admin, addDays(t, 5), 'Circles: Stargazing', { area: 'ECR', posterPath: circles, poster: { w: 900, h: 1600 } }),
     ev(org, addDays(t, 12), 'Mural workshop', { area: 'Besant Nagar', posterPath: walls, poster: { w: 1200, h: 1600 }, bookingUrl: 'https://example.com/book' }),
     ev(admin, addDays(t, 35), 'What? Why? Wow', { area: 'Nungambakkam', posterPath: goethe, poster: { w: 960, h: 1280 } }),
+    ev(org, addDays(t, -1), 'Kolam exhibition', { endDate: addDays(t, 2), area: 'Kottivakkam', posterPath: abuzz, poster: { w: 1080, h: 720 }, rsvpInPerson: true, rsvpPhone: '+919876543210' }),
     ev(org, addDays(t, -3), 'Last week\u2019s quiz', { area: 'Adyar', posterPath: abuzz, poster: { w: 1080, h: 720 }, views: 30, clicks: 9 }),
     ev(org, addDays(t, 8), 'Taken-down example', { area: 'Adyar', posterPath: abuzz, poster: { w: 1080, h: 720 }, status: 'taken_down', takedownReason: 'Duplicate post' }),
   ]
@@ -100,8 +101,8 @@ const posterOf = async (image) => ({
 })
 
 const fields = (f) => ({
-  title: f.title.trim(), date: f.date, area: f.area,
-  bookingUrl: f.bookingUrl.trim(), postedAs: f.postedAs,
+  title: f.title.trim(), date: f.date, endDate: f.endDate, area: f.area,
+  bookingUrl: f.bookingUrl.trim(), rsvpInPerson: f.rsvpInPerson, rsvpPhone: f.rsvpPhone, postedAs: f.postedAs,
 })
 
 export default {
@@ -164,7 +165,7 @@ export default {
     await wait()
     const t = todayIst()
     const ok = new Set(db.users.filter((u) => u.status === 'approved').map((u) => u.id))
-    return db.events.filter((e) => e.status === 'live' && e.date >= t && ok.has(e.organiserId))
+    return db.events.filter((e) => e.status === 'live' && lastDay(e) >= t && ok.has(e.organiserId))
       .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)).map(out)
   },
   async topContributor() {
@@ -174,11 +175,11 @@ export default {
     return tally[0] ?? null
   },
   async recordView(eventId) {
-    const e = db.events.find((x) => x.id === eventId && x.status === 'live' && x.date >= todayIst())
+    const e = db.events.find((x) => x.id === eventId && x.status === 'live' && lastDay(x) >= todayIst())
     if (e) { e.views++; save() }
   },
   async recordClick(eventId) {
-    const e = db.events.find((x) => x.id === eventId && x.status === 'live' && x.date >= todayIst())
+    const e = db.events.find((x) => x.id === eventId && x.status === 'live' && lastDay(x) >= todayIst())
     if (e) { e.clicks++; save() }
   },
 
@@ -191,13 +192,13 @@ export default {
     const u = me()
     const e = db.events.find((x) => x.id === eventId)
     if (!e) return null
-    const visible = (e.status === 'live' && e.date >= todayIst()) || e.organiserId === u?.id || isAdmin(u)
+    const visible = (e.status === 'live' && lastDay(e) >= todayIst()) || e.organiserId === u?.id || isAdmin(u)
     return visible ? out(e) : null
   },
   async createEvent(f, image) {
     await wait(300)
     const u = requireUser()
-    if (!isApproved(u) || f.date < todayIst()) throw new Error('That was not allowed. Check that your account is approved and the event date is today or later.')
+    if (!isApproved(u) || lastDay(f) < todayIst()) throw new Error('That was not allowed. Check that your account is approved and the event date is today or later.')
     validate(f)
     const e = {
       id: id(), organiserId: u.id, orgName: u.orgName, isTcq: u.isTcq, ...fields(f),
@@ -212,7 +213,7 @@ export default {
     await wait(300)
     const u = requireUser()
     const e = db.events.find((x) => x.id === event.id)
-    const owner = e && e.organiserId === u.id && isApproved(u) && f.date >= todayIst()
+    const owner = e && e.organiserId === u.id && isApproved(u) && lastDay(f) >= todayIst()
     if (!e || !(owner || isAdmin(u))) throw new Error('That event could not be saved. It may be in the past, or your account may no longer be approved.')
     validate(f)
     Object.assign(e, fields(f), { updatedAt: now() })

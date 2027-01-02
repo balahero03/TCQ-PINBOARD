@@ -10,3 +10,15 @@ export function cleanPhone(input) {
 }
 
 export const PHONE_ERROR = 'Enter a 10-digit mobile number, or one with its country code, like +44…'
+
+// RSVP numbers may also be Chennai landlines (044 and eight digits).
+export function cleanRsvpPhone(input) {
+  const landline = input.replace(/[\s().-]/g, '').match(/^(?:\+?91|0)?(44\d{8})$/)
+  return landline ? `+91${landline[1]}` : cleanPhone(input)
+}
+
+export const RSVP_PHONE_ERROR = 'Enter a 10-digit mobile number, a landline like 044 2345 6789, or one with its country code.'
+
+// +919876543210 as people write it.
+export const showPhone = (p) =>
+  p.replace(/^\+91(44)(\d{4})(\d{4})$/, '0$1 $2 $3').replace(/^\+91([6-9]\d{4})(\d{5})$/, '+91 $1 $2')

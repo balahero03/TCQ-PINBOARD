@@ -23,12 +23,12 @@ export default function Rules() {
           <h2>How it works</h2>
           <ul>
             <li>Pinner accounts are approved by TCQ before they can post.</li>
-            <li>Posts go live straight away and come down on their own after the event day (midnight, India time).</li>
+            <li>Posts go live straight away and come down on their own after the event&rsquo;s last day (midnight, India time).</li>
             <li>TCQ may take down posts that break these rules, and suspend accounts that keep doing so.</li>
           </ul>
           <h2>Your data</h2>
           <ul>
-            <li>We keep your name or organisation, email, phone number and the events you post. Your name or organisation is shown on your events; your email and phone number never are.</li>
+            <li>We keep your name or organisation, email, phone number and the events you post. Your name or organisation is shown on your events; your email and account phone number never are. If you add an RSVP phone number to an event, everyone can see it.</li>
             <li>We count views and booking-link clicks on your events so you can see how they do. We don&rsquo;t track visitors personally.</li>
             <li>To change or delete your account, write to <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</li>
           </ul>

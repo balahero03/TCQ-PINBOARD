@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { CONTACT_EMAIL } from '../constants.js'
 import { api, friendly } from '../lib/api.js'
 import { useAuth } from '../lib/auth-context.js'
-import { formatDay, todayIst } from '../lib/dates.js'
+import { formatSpan, lastDay, todayIst } from '../lib/dates.js'
 import { PHONE_ERROR, cleanPhone } from '../lib/phone.js'
 import { statusOf } from '../lib/status.js'
 import { Link } from '../lib/router.jsx'
@@ -47,8 +47,8 @@ function OrganiserPage({ profile }) {
   }
 
   const today = todayIst()
-  const upcoming = events?.filter((e) => e.date >= today) ?? []
-  const past = events?.filter((e) => e.date < today) ?? []
+  const upcoming = events?.filter((e) => lastDay(e) >= today) ?? []
+  const past = events?.filter((e) => lastDay(e) < today) ?? []
 
   return (
     <Shell title="My events" wide>
@@ -101,7 +101,7 @@ function EventList({ title, events, onDelete }) {
                   <span className="ev-title">{ev.title}</span>
                   <span className={`chip chip--${st.id}`}>{st.label}</span>
                 </div>
-                <span className="ev-meta">{formatDay(ev.date)} · {ev.area}</span>
+                <span className="ev-meta">{formatSpan(ev)} · {ev.area}</span>
                 {st.id === 'down' && (
                   <span className="ev-reason">
                     Taken down by TCQ{ev.takedownReason && `: ${ev.takedownReason}`}. Questions? <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>

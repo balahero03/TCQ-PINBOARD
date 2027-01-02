@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { POSTED_AS, TAKEDOWN_REASONS } from '../constants.js'
 import { api, friendly } from '../lib/api.js'
-import { formatDay, formatStamp, todayIst } from '../lib/dates.js'
+import { formatSpan, formatStamp, isOn, todayIst } from '../lib/dates.js'
 import { Link } from '../lib/router.jsx'
 import { Dialog, Notice, Paper, RequireOrganiser, Shell } from '../components/Shell.jsx'
 import { statusOf } from '../lib/status.js'
@@ -113,7 +113,7 @@ function PostersTab({ events, organisers, act }) {
     const q = query.trim().toLowerCase()
     const list = events.filter((ev) => {
       const st = statusOf(ev, today).id
-      if (status === 'today' ? !(st === 'live' && ev.date === today) : status !== 'all' && st !== status) return false
+      if (status === 'today' ? !(st === 'live' && isOn(ev, today)) : status !== 'all' && st !== status) return false
       return !q || `${ev.title} ${ev.orgName} ${ev.area} ${emailOf[ev.organiserId] ?? ''}`.toLowerCase().includes(q)
     })
     const key = { soonest: (a, b) => a.date.localeCompare(b.date), latest: (a, b) => b.date.localeCompare(a.date), posted: (a, b) => b.createdAt.localeCompare(a.createdAt), views: (a, b) => b.views - a.views }[sort]
@@ -121,8 +121,8 @@ function PostersTab({ events, organisers, act }) {
   }, [events, query, status, sort, today, emailOf])
 
   const exportCsv = () => downloadCsv('pinboard-posters',
-    ['Title', 'Event date', 'Area', 'Pinner', 'Pinner email', 'Who they are', 'Status', 'Takedown reason', 'Booking link', 'Views', 'Booking clicks', 'Posted'],
-    shown.map((ev) => [ev.title, ev.date, ev.area, ev.orgName, emailOf[ev.organiserId] ?? '', postedAs[ev.postedAs] ?? '', statusOf(ev, today).label, ev.takedownReason, ev.bookingUrl, ev.views, ev.clicks, formatStamp(ev.createdAt)]))
+    ['Title', 'Event date', 'Last date', 'Area', 'Pinner', 'Pinner email', 'Who they are', 'Status', 'Takedown reason', 'Booking link', 'RSVP in person', 'RSVP phone', 'Views', 'Booking clicks', 'Posted'],
+    shown.map((ev) => [ev.title, ev.date, ev.endDate, ev.area, ev.orgName, emailOf[ev.organiserId] ?? '', postedAs[ev.postedAs] ?? '', statusOf(ev, today).label, ev.takedownReason, ev.bookingUrl, ev.rsvpInPerson ? 'Yes' : '', ev.rsvpPhone, ev.views, ev.clicks, formatStamp(ev.createdAt)]))
 
   return (
     <>
@@ -165,7 +165,7 @@ function PostersTab({ events, organisers, act }) {
                     <span className={`chip chip--${st.id}`}>{st.label}</span>
                     {ev.isTcq && <span className="chip chip--tcq">TCQ</span>}
                   </div>
-                  <span className="ev-meta">{formatDay(ev.date)} · {ev.area}{ev.postedAs && ` · “${postedAs[ev.postedAs]}”`}</span>
+                  <span className="ev-meta">{formatSpan(ev)} · {ev.area}{ev.postedAs && ` · “${postedAs[ev.postedAs]}”`}</span>
                   <span className="ev-meta">{ev.orgName} · {emailOf[ev.organiserId] ?? 'unknown email'} · posted {formatStamp(ev.createdAt)}</span>
                   {st.id === 'down' && ev.takedownReason && <span className="ev-reason">Reason: {ev.takedownReason}</span>}
                   <span className="ev-stats">

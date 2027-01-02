@@ -1,10 +1,11 @@
 // The public board: upcoming events pinned on cork, newest-soonest first.
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { AREAS, tagOf } from '../constants.js'
-import { DEFAULT_FILTERS, SOURCES, WHEN, activeCount, matches } from '../filters.js'
+import { tagOf } from '../constants.js'
+import { WHEN, matches } from '../filters.js'
 import { api, friendly, mode } from '../lib/api.js'
 import { canPost, useAuth } from '../lib/auth-context.js'
-import { formatShort, leafParts, monthKey, monthLabel, todayIst } from '../lib/dates.js'
+import { formatShort, formatSpan, isOn, leafParts, todayIst } from '../lib/dates.js'
+import { showPhone } from '../lib/phone.js'
 import { Link } from '../lib/router.jsx'
 import { useOverlay } from '../lib/use-overlay.js'
 import { Attachment, Brand, Cats, CornerLinks, Pin, Title } from '../components/Decor.jsx'
@@ -43,7 +44,7 @@ const closeEvent = () => {
 
 // Place each card in the currently shortest column so the board reads
 // soonest-first left to right. The last column starts with the welcome note.
-const WELCOME_HEIGHT = 1.25
+const WELCOME_HEIGHT = 1.45
 // Cards show posters between 9:16 and 2:1; anything longer or wider is cropped
 // on the board (the pop-up shows it whole).
 const cardRatio = ({ w, h }) => Math.min(2, Math.max(9 / 16, w / h))
@@ -70,8 +71,7 @@ export default function Board() {
   const [events, setEvents] = useState(null)
   const [top, setTop] = useState(null)
   const [error, setError] = useState('')
-  const [filters, setFilters] = useState(DEFAULT_FILTERS)
-  const [query, setQuery] = useState('')
+  const [when, setWhen] = useState('any')
   const [panelOpen, setPanelOpen] = useState(false)
   const [today] = useState(todayIst)
   const columns = useColumns()
@@ -86,10 +86,7 @@ export default function Board() {
   }, [])
 
   const all = useMemo(() => events ?? [], [events])
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return all.filter((ev) => matches(ev, filters, q, today))
-  }, [all, filters, query, today])
+  const visible = useMemo(() => all.filter((ev) => matches(ev, when, today)), [all, when, today])
 
   const openIndex = visible.findIndex((ev) => ev.id === hash)
   // A shared link can point at an event hidden by the current filters: still open it.
@@ -97,7 +94,7 @@ export default function Board() {
   const list = openIndex >= 0 ? visible : all
   const index = open ? list.indexOf(open) : -1
 
-  const active = activeCount(filters) + (query.trim() !== '')
+  const active = when === 'any' ? 0 : 1
 
   // Once the header's Filters button scrolls away, a floating copy takes over.
   const headerBtn = useRef(null)
@@ -111,8 +108,8 @@ export default function Board() {
   const postTo = canPost(profile) ? '/organiser/new' : '/login?next=/organiser/new'
   const [limit, setLimit] = useState(BATCH)
   // Today's events get a space of their own above everything else.
-  const todays = useMemo(() => visible.filter((ev) => ev.date === today), [visible, today])
-  const later = useMemo(() => visible.filter((ev) => ev.date !== today), [visible, today])
+  const todays = useMemo(() => visible.filter((ev) => isOn(ev, today)), [visible, today])
+  const later = useMemo(() => visible.filter((ev) => !isOn(ev, today)), [visible, today])
   const upNext = useMemo(() => later.slice(0, limit), [later, limit])
   const more = later.length > limit
   const sentinel = useRef(null)
@@ -164,8 +161,8 @@ export default function Board() {
               </div>
             ) : (
               <div className="pb-empty">
-                <p>Nothing matches those filters.</p>
-                <button className="outline-btn" onClick={() => { setFilters(DEFAULT_FILTERS); setQuery('') }}>Clear filters</button>
+                <p>Nothing pinned for those days.</p>
+                <button className="outline-btn" onClick={() => setWhen('any')}>Clear filters</button>
               </div>
             )
           )}
@@ -179,11 +176,8 @@ export default function Board() {
       <FilterButton floating hidden={headerBtnVisible} active={active} open={panelOpen} onClick={() => setPanelOpen(true)} />
       {panelOpen && (
         <FilterPopup
-          events={all}
-          filters={filters}
-          setFilters={setFilters}
-          query={query}
-          setQuery={setQuery}
+          when={when}
+          setWhen={setWhen}
           shown={visible.length}
           onClose={() => setPanelOpen(false)}
         />
@@ -226,7 +220,7 @@ function Welcome({ postTo, top }) {
       <h2>One city. One board. Plenty to do.</h2>
       <p>
         Chennai&rsquo;s one-stop notice board for all experiences pertaining to knowledge, culture, and beyond.
-        Every week. Every month. Gather your friends and enjoy. The show never stops.
+        Every week. Every month. The show never stops.
       </p>
       <p>
         <Link to={postTo}>Know something worth showing up for? Pin it up.</Link> The board is absolutely free to
@@ -250,7 +244,7 @@ const EventCard = memo(function EventCard({ ev, look, z, first, isTop }) {
   const tucked = !first && !look.over
   return (
     <div className={`pin-wrap${tucked ? ' is-tucked' : ''}`} style={style}>
-      <button className="pin" onClick={() => openEvent(ev.id)} aria-label={`${ev.title}, ${formatShort(ev.date)}, ${ev.area}${isTop ? ', by the top pinner' : ''}`}>
+      <button className="pin" onClick={() => openEvent(ev.id)} aria-label={`${ev.title}, ${formatSpan(ev, formatShort)}, ${ev.area}${isTop ? ', by the top pinner' : ''}`}>
         <img className="pin-img" src={ev.poster.thumb} width={ev.poster.w} height={ev.poster.h} style={{ aspectRatio: cardRatio(ev.poster) }} alt="" loading="lazy" decoding="async" />
       </button>
       <Attachment look={look} pin={ev.pin} tucked={tucked} />
@@ -310,15 +304,25 @@ function EventModal({ ev, isTop, onClose, onPrev, onNext }) {
         <div className="pm-info">
           <span className="att-tape pm-tape" />
           <time className="leaf" dateTime={ev.date}>
-            <span className="leaf-weekday">{leaf.weekday}</span>
+            <span className="leaf-weekday">{ev.endDate ? `From ${leaf.weekday.slice(0, 3)}` : leaf.weekday}</span>
             <span className="leaf-day">{leaf.day}</span>
             <span className="leaf-month">{leaf.month}</span>
           </time>
           <span className="pin-board">{tagOf(ev)}</span>
           <h2 className={ev.title.length > 40 ? 'is-long' : undefined}>{ev.title}</h2>
           <dl className="pm-facts">
+            {ev.endDate && <><dt>When</dt><dd>{formatSpan(ev, formatShort)}</dd></>}
             <dt>Where</dt><dd>{ev.area}</dd>
             <dt>Pinned by</dt><dd>{ev.orgName}{isTop && <span className="chip chip--top">★ Top pinner</span>}</dd>
+            {(ev.rsvpInPerson || ev.rsvpPhone) && (
+              <>
+                <dt>RSVP</dt>
+                <dd>
+                  {ev.rsvpInPerson && <span>In person</span>}
+                  {ev.rsvpPhone && <a href={`tel:${ev.rsvpPhone}`}>{showPhone(ev.rsvpPhone)}</a>}
+                </dd>
+              </>
+            )}
           </dl>
           <div className="pm-actions">
             {ev.bookingUrl && (
@@ -365,25 +369,9 @@ function FilterButton({ ref, active, open, onClick, floating = false, hidden = f
   )
 }
 
-function FilterPopup({ events, filters, setFilters, query, setQuery, shown, onClose }) {
-  const set = (patch) => setFilters((f) => ({ ...f, ...patch }))
+function FilterPopup({ when, setWhen, shown, onClose }) {
   const box = useRef(null)
-  const searchRef = useRef(null)
-
-  // Only offer months and areas that have events, plus counts for the switch.
-  const months = useMemo(() => [...new Set(events.map((ev) => monthKey(ev.date)))].sort(), [events])
-  const areas = useMemo(() => AREAS.filter((a) => events.some((ev) => ev.area === a)), [events])
-  const counts = useMemo(() => ({
-    all: events.length,
-    tcq: events.filter((ev) => ev.isTcq).length,
-    other: events.filter((ev) => !ev.isTcq).length,
-  }), [events])
-
   useOverlay(box, onClose)
-  // On touch screens this would pop the keyboard up over the sheet.
-  useEffect(() => {
-    if (window.matchMedia('(hover: hover) and (min-width: 761px)').matches) searchRef.current.focus()
-  }, [])
 
   return (
     <div className="fp-layer" onClick={onClose}>
@@ -393,71 +381,21 @@ function FilterPopup({ events, filters, setFilters, query, setQuery, shown, onCl
           <button className="fp-x" onClick={onClose} aria-label="Close filters">×</button>
         </div>
 
-        <input
-          ref={searchRef}
-          className="pb-search"
-          type="search"
-          placeholder="Search events, areas, pinners"
-          aria-label="Search events"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-
-        <div className="fp-group">
-          <span className="fp-title">Show</span>
-          <div className="seg" role="radiogroup" aria-label="Whose events">
-            {SOURCES.map((s) => (
-              <button
-                key={s.id}
-                role="radio"
-                aria-checked={filters.source === s.id}
-                className={`seg-btn${filters.source === s.id ? ' is-active' : ''}`}
-                onClick={() => set({ source: s.id })}
-              >
-                {s.label}<span className="seg-count">{counts[s.id]}</span>
+        <div className="fp-group" role="group" aria-label="When">
+          <span className="fp-title">When</span>
+          <div className="fp-chips">
+            {WHEN.map((o) => (
+              <button key={o.id} aria-pressed={when === o.id} className={`pb-chip${when === o.id ? ' is-active' : ''}`} onClick={() => setWhen(o.id)}>
+                {o.label}
               </button>
             ))}
           </div>
         </div>
 
-        <ChipGroup title="When" options={WHEN} value={filters.when} onChange={(when) => set({ when, month: '' })} />
-
-        <div className="fp-row">
-          <label className="fp-field">
-            <span className="fp-title">Month</span>
-            <select value={filters.month} onChange={(e) => set({ month: e.target.value, when: 'any' })}>
-              <option value="">Any month</option>
-              {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
-            </select>
-          </label>
-          <label className="fp-field">
-            <span className="fp-title">Area</span>
-            <select value={filters.area} onChange={(e) => set({ area: e.target.value })}>
-              <option value="">All of Chennai</option>
-              {areas.map((a) => <option key={a} value={a}>{a}</option>)}
-            </select>
-          </label>
-        </div>
-
         <div className="fp-foot">
-          <button className="fp-clear" onClick={() => { setFilters(DEFAULT_FILTERS); setQuery('') }}>Clear all</button>
+          <button className="fp-clear" onClick={() => setWhen('any')}>Clear</button>
           <button className="fp-show" onClick={onClose}>Show {shown} {shown === 1 ? 'event' : 'events'}</button>
         </div>
-      </div>
-    </div>
-  )
-}
-
-function ChipGroup({ title, options, value, onChange }) {
-  return (
-    <div className="fp-group">
-      <span className="fp-title">{title}</span>
-      <div className="fp-chips">
-        {options.map((o) => (
-          <button key={o.id} aria-pressed={value === o.id} className={`pb-chip${value === o.id ? ' is-active' : ''}`} onClick={() => onChange(o.id)}>
-            {o.label}
-          </button>
-        ))}
       </div>
     </div>
   )

@@ -3,7 +3,7 @@
 // only shapes the data.
 import { createClient } from '@supabase/supabase-js'
 import { AccountStatusError, friendly } from './api.js'
-import { todayIst } from './dates.js'
+import { addDays, lastDay, todayIst } from './dates.js'
 
 const sb = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY)
 const BUCKET = 'posters'
@@ -22,8 +22,11 @@ const fromRow = (r) => ({
   isTcq: r.is_tcq,
   title: r.title,
   date: r.event_date,
+  endDate: r.end_date ?? '',
   area: r.area,
   bookingUrl: r.booking_url ?? '',
+  rsvpInPerson: r.rsvp_in_person ?? false,
+  rsvpPhone: r.rsvp_phone ?? '',
   postedAs: r.posted_as ?? '',
   posterPath: r.poster_path,
   thumbPath: r.thumb_path ?? null,
@@ -39,8 +42,11 @@ const fromRow = (r) => ({
 const toRow = (e) => ({
   title: e.title.trim(),
   event_date: e.date,
+  end_date: e.endDate || null,
   area: e.area,
   booking_url: e.bookingUrl.trim() || null,
+  rsvp_in_person: e.rsvpInPerson,
+  rsvp_phone: e.rsvpPhone || null,
   posted_as: e.postedAs || null,
 })
 
@@ -143,10 +149,12 @@ export default {
 
   // ── Board ─────────────────────────────────────────────────────────────────
   async listBoard() {
+    // Events last a year at most, so this reaches every one still running.
+    const today = todayIst()
     const rows = must(await sb.from('events').select('*')
-      .eq('status', 'live').gte('event_date', todayIst())
+      .eq('status', 'live').gte('event_date', addDays(today, -365))
       .order('event_date').order('created_at'))
-    return rows.map(fromRow)
+    return rows.map(fromRow).filter((ev) => lastDay(ev) >= today)
   },
 
   // { id, name, pins }, or null. The board works without it.

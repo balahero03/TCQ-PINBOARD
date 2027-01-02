@@ -1,10 +1,10 @@
 -- ─────────────────────────────────────────────────────────────────────────────
 -- TCQ Pinboard database. Run this once in the Supabase SQL editor
 -- (Dashboard → SQL Editor → New query → paste → Run). It is safe to run again.
--- For a database made before phone numbers were added, run upgrade-2026-12.sql first.
+-- For a database that already exists, run the upgrade-*.sql files it hasn't had first.
 --
 -- Who can do what:
---   anyone       sees live events dated today (India time) or later, from
+--   anyone       sees live events whose last day is today (India time) or later, from
 --                organisers in good standing (suspending one hides their events)
 --   organisers   (called "pinners" on the site) sign up (status 'pending'); once an admin approves them they
 --                can post events, edit or delete their own, and see their stats
@@ -35,8 +35,11 @@ create table if not exists public.events (
   is_tcq           boolean not null default false,   -- copied from the organiser when posted
   title            text not null check (char_length(title) between 2 and 100),
   event_date       date not null,
+  end_date         date,                             -- last day of a multi-day event; null = one day
   area             text not null check (char_length(area) between 2 and 60),
   booking_url      text check (booking_url is null or booking_url ~ '^https://[^\s]+$'),
+  rsvp_in_person   boolean not null default false,   -- no booking link needed
+  rsvp_phone       text check (rsvp_phone is null or rsvp_phone ~ '^\+[1-9][0-9]{7,14}$'),   -- shown on the board
   posted_as        text check (posted_as in ('organiser', 'company', 'friend', 'shoutout')),   -- "Who are you?"; null on older events
   poster_path      text not null,
   thumb_path       text,                             -- small copy for the board; null = use the poster
@@ -47,7 +50,8 @@ create table if not exists public.events (
   views            int not null default 0,
   clicks           int not null default 0,
   created_at       timestamptz not null default now(),
-  updated_at       timestamptz not null default now()
+  updated_at       timestamptz not null default now(),
+  constraint events_end_date_check check (end_date is null or (end_date > event_date and end_date <= event_date + 365))
 );
 
 create index if not exists events_board_idx on public.events (status, event_date);
@@ -178,7 +182,7 @@ create policy "organisers: update own or admin" on public.organisers
 drop policy if exists "events: public board" on public.events;
 create policy "events: public board" on public.events
   for select to anon, authenticated
-  using (status = 'live' and event_date >= today_ist() and organiser_ok(organiser_id));
+  using (status = 'live' and coalesce(end_date, event_date) >= today_ist() and organiser_ok(organiser_id));
 
 drop policy if exists "events: read own" on public.events;
 create policy "events: read own" on public.events
@@ -191,13 +195,13 @@ create policy "events: admin reads all" on public.events
 drop policy if exists "events: approved organisers post" on public.events;
 create policy "events: approved organisers post" on public.events
   for insert to authenticated
-  with check (organiser_id = auth.uid() and is_approved() and event_date >= today_ist());
+  with check (organiser_id = auth.uid() and is_approved() and coalesce(end_date, event_date) >= today_ist());
 
 drop policy if exists "events: owners edit" on public.events;
 create policy "events: owners edit" on public.events
   for update to authenticated
   using (organiser_id = auth.uid() and is_approved())
-  with check (organiser_id = auth.uid() and event_date >= today_ist());
+  with check (organiser_id = auth.uid() and coalesce(end_date, event_date) >= today_ist());
 
 drop policy if exists "events: admin edits" on public.events;
 create policy "events: admin edits" on public.events
@@ -212,13 +216,13 @@ create policy "events: owners or admin delete" on public.events
 create or replace function public.record_view(event_id uuid) returns void
 language sql security definer set search_path = public as $$
   update events set views = views + 1
-  where id = event_id and status = 'live' and event_date >= today_ist() and organiser_ok(organiser_id)
+  where id = event_id and status = 'live' and coalesce(end_date, event_date) >= today_ist() and organiser_ok(organiser_id)
 $$;
 
 create or replace function public.record_click(event_id uuid) returns void
 language sql security definer set search_path = public as $$
   update events set clicks = clicks + 1
-  where id = event_id and status = 'live' and event_date >= today_ist() and organiser_ok(organiser_id)
+  where id = event_id and status = 'live' and coalesce(end_date, event_date) >= today_ist() and organiser_ok(organiser_id)
 $$;
 
 grant execute on function public.record_view(uuid), public.record_click(uuid) to anon, authenticated;

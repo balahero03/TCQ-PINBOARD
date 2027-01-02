@@ -3,12 +3,12 @@
 The Curiosity Quotient's board of upcoming events in Chennai, at **https://pinboard.tcqindia.com**.
 A separate site from tcqindia.com (repo `balahero03/TCQ`).
 
-- **Visitors** see upcoming events pinned on a cork board and filter them by TCQ or other
-  events, day (today, tomorrow, this week, this weekend, this month), month,
-  area and search. Events come down on their own after their day (midnight, India time).
+- **Visitors** see upcoming events pinned on a cork board and filter them by
+  day (today, tomorrow, this week, this weekend, this month). Events come down on
+  their own after their last day (midnight, India time).
 - **Pinners** (`organisers` in the code and database) sign up with a name or organisation, email, phone number and password. Once an admin
-  approves them they can log in, pin events (poster, title, date, area,
-  booking link and who they are), edit or delete their own, and see views and booking clicks.
+  approves them they can log in, pin events (poster, title, date or dates, area,
+  booking link or RSVP details, and who they are), edit or delete their own, and see views and booking clicks.
 - **The admin** approves, rejects, suspends and reactivates pinners, marks TCQ's own
   accounts, sends password resets, and takes down, restores, edits or deletes any poster.
   Both lists export to CSV.
@@ -21,7 +21,8 @@ Vite + React on Vercel, with Supabase for logins, the database and poster storag
 2. **SQL Editor → New query**: paste all of [`supabase/schema.sql`](supabase/schema.sql) and run it.
    It creates the tables, the security rules and the `posters` storage bucket. Safe to re-run.
    A database from before phone numbers needs
-   [`upgrade-2026-12.sql`](supabase/upgrade-2026-12.sql) first.
+   [`upgrade-2026-12.sql`](supabase/upgrade-2026-12.sql) first, and one from before multi-day events needs
+   [`upgrade-2027-01.sql`](supabase/upgrade-2027-01.sql).
 3. **Authentication → URL Configuration**: set *Site URL* to `https://pinboard.tcqindia.com`
    and add `https://pinboard.tcqindia.com/**` and `http://localhost:5173/**` to *Redirect URLs*.
 4. **Authentication → Sign In / Providers → Email**: keep it on. "Confirm email" can stay on
