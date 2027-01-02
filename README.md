@@ -64,6 +64,7 @@ Production builds never include the stand-in. To use a real project locally, cop
 | `src/pages/Organiser.jsx` | A pinner's events, account and password |
 | `src/pages/EventForm.jsx` | Add or edit an event (poster resized in the browser) |
 | `src/pages/Admin.jsx` | Posters and Pinners tabs |
+| `api/telegram.js` | The Telegram bot's intro when someone presses Start |
 | `src/constants.js` | Areas, takedown reasons |
 
 ## Brand

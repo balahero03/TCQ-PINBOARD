@@ -10,6 +10,13 @@
 -- To see what happened: select created, status_code, content, error_msg
 --                       from net._http_response order by created desc limit 5;
 -- To turn it off:       drop trigger if exists organisers_telegram on public.organisers;
+--
+-- The bot also answers Start with a short intro (api/telegram.js on the site).
+-- Connect it once, after the site is deployed and the secrets are added:
+--   select net.http_get('https://api.telegram.org/bot' || trim(decrypted_secret)
+--     || '/setWebhook?url=https://pinboard.tcqindia.com/api/telegram')
+--   from vault.decrypted_secrets where name = 'telegram_bot_token';
+-- While connected, Telegram's getUpdates (for finding a chat ID) doesn't work.
 
 create extension if not exists pg_net;
 
