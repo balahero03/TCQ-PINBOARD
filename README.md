@@ -34,6 +34,8 @@ Vite + React on Vercel, with Supabase for logins, the database and poster storag
    `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from **Project Settings → API**, then redeploy.
 7. **Make yourself admin**: sign up on the site with the admin email, then run
    [`supabase/make-admin.sql`](supabase/make-admin.sql) in the SQL editor (edit the email first).
+8. Optional: for a Telegram message whenever someone signs up, add the two secrets and run
+   [`supabase/telegram-alerts.sql`](supabase/telegram-alerts.sql) (the steps are at the top of the file).
 
 ## Run locally
 
