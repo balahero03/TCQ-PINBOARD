@@ -237,7 +237,7 @@ const EventCard = memo(function EventCard({ ev, look, z, first, isTop }) {
     '--tilt': `${look.tilt * Math.min(1, cardRatio(ev.poster) * 1.1)}deg`,
     '--w': look.width,
     '--x': look.shift,
-    '--lap': `${-look.lap}px`,
+    '--pull': `${-look.lap}px`,
     '--drop': look.drop,
     '--z': z,
   }

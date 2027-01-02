@@ -427,6 +427,7 @@ body {
 .pb-today .pin-wrap { width: calc(100% * var(--size)); }
 .pb-cols--messy { gap: 0.5rem; }
 .pb-cols--messy .pb-col { gap: 0; }
+.pb-cols .pin-wrap { --lap: var(--pull); --lean: var(--tilt); }   /* space above the card (below 0: overlap), and its tilt */
 .pb-cols--messy .pin-wrap { width: calc(100% * var(--w) * var(--size)); margin-left: calc(50% - 50% * var(--w) * var(--size) + 100% * var(--x)); z-index: var(--z); }
 .pb-cols--messy .pin-wrap:first-child { margin-top: calc(var(--drop) * var(--stagger)); }
 .pb-cols--messy { --stagger: 5.5rem; }
@@ -495,7 +496,7 @@ body {
 /* The wrap carries tilt and attachments. */
 .pin-wrap {
   position: relative;
-  transform: rotate(var(--tilt));
+  transform: rotate(var(--lean));
   transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
   animation: pin-in 0.5s ease-out backwards;
 }
@@ -509,8 +510,8 @@ body {
 }
 .pb-cols .pin-wrap:hover, .pb-cols .pin-wrap:focus-within { z-index: 9999; }
 @keyframes pin-in {
-  from { opacity: 0; transform: translateY(14px) rotate(var(--tilt)); }
-  to   { opacity: 1; transform: rotate(var(--tilt)); }
+  from { opacity: 0; transform: translateY(14px) rotate(var(--lean)); }
+  to   { opacity: 1; transform: rotate(var(--lean)); }
 }
 
 .pin {
@@ -844,7 +845,9 @@ body {
   .welcome h2 { font-size: 1.2rem; margin-bottom: 0.6rem; }
   .welcome p { font-size: 0.84rem; }
   .welcome-pin { top: 6px; width: 14px; height: 14px; }
-  .pb-cols--messy { --stagger: 3rem; }
+  /* Small posters can't spare much: only their edges overlap. */
+  .pb-cols--messy { --stagger: 3rem; --size: 0.93; }
+  .pb-cols--messy .pin-wrap { --lap: calc(var(--pull) * 0.35 + 10px); --lean: calc(var(--tilt) * 0.6); }
   .att-tape--top { top: -10px; width: 72px; height: 20px; }
   .att-pic { width: 30px; height: 30px; }
   .att-pic.att-pin--top { top: -11px; }
